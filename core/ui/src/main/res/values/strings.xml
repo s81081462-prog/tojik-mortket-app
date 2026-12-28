@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_storage_badge_single">%1$d day · %2$s</string>
+    <string name="ui_storage_badge_plural">%1$d days · %2$s</string>
+    <string name="ui_storage_breakdown_title">Storage fee</string>
+    <string name="ui_storage_breakdown_single">%1$d day × %2$s/day = %3$s</string>
+    <string name="ui_storage_breakdown_plural">%1$d days × %2$s/day = %3$s</string>
+    <string name="ui_seller_label">Seller</string>
+    <string name="ui_buyer_label">Expected buyer</string>
+    <string name="ui_received_label">Received</string>
+    <string name="ui_handed_over_label">Handed over</string>
+    <string name="ui_notes_label">Notes</string>
+    <string name="ui_delivered_button">Delivered</string>
+    <string name="ui_parcel_photo_desc">Item photo for %1$s</string>
+    <string name="ui_close_photo_desc">Close full screen photo</string>
+    <string name="ui_expand_card_desc">Expand item details</string>
+    <string name="ui_collapse_card_desc">Collapse item details</string>
+    <string name="ui_deliver_dialog_title">Confirm handover</string>
+    <string name="ui_deliver_collect_message">Collect %1$s (%2$s) from %3$s.</string>
+    <string name="ui_deliver_pickup_code_label">4-digit pickup code</string>
+    <string name="ui_deliver_pickup_code_required">Enter the 4-digit pickup code</string>
+    <string name="ui_deliver_resend_code">Resend code to buyer</string>
+    <string name="ui_deliver_resend_cooldown">Resend in %1$ds</string>
+    <string name="ui_deliver_locked_message">Too many wrong attempts. Pickup is temporarily locked.</string>
+    <string name="ui_deliver_confirm">Confirm delivery</string>
+    <string name="ui_cancel">Cancel</string>
+    <string name="ui_offline_banner">You\'re offline — showing cached items</string>
+</resources>

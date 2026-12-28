@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_title">Tojik morket</string>
+    <string name="home_tab_active">Active</string>
+    <string name="home_tab_handed_over">Handed Over</string>
+    <string name="home_profile_desc">Keeper profile</string>
+    <string name="home_theme_to_light_desc">Switch to light theme</string>
+    <string name="home_theme_to_dark_desc">Switch to dark theme</string>
+    <string name="home_add_item">Add item</string>
+    <string name="home_empty_active_title">No active items</string>
+    <string name="home_empty_active_desc">Tap Add item to register a received parcel.</string>
+    <string name="home_empty_handed_over_title">No handed over items</string>
+    <string name="home_empty_handed_over_desc">Delivered items and their collected fees appear here.</string>
+    <string name="home_profile_sheet_title">Keeper profile</string>
+    <string name="home_profile_shop_label">Shop</string>
+    <string name="home_profile_phone_label">Phone</string>
+    <string name="home_profile_address_label">Address</string>
+    <string name="home_profile_daily_rate_label">Daily storage rate</string>
+    <string name="home_profile_daily_rate_value">%1$s / day</string>
+    <string name="home_profile_logout">Log out</string>
+    <string name="home_snackbar_delivered">Item %1$s delivered to buyer</string>
+    <string name="home_snackbar_item_added">Item %1$s added — SMS sent to seller</string>
+    <string name="home_snackbar_otp_resent">Pickup code resent to buyer</string>
+</resources>

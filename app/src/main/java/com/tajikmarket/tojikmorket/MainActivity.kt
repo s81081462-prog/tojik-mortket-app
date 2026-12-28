@@ -131,6 +131,6 @@ private fun TojikMorketAppNavHost(isAuthenticated: Boolean) {
                 navController.navigateToHome(options)
             },
         )
-        homeScreen()
+        homeScreen(onNavigateToAddItem = {})
     }
 }
