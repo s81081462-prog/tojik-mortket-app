@@ -22,6 +22,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import com.tajikmarket.tojikmorket.core.common.format.StorageCostFormatter
 import com.tajikmarket.tojikmorket.core.designsystem.component.TojikTextField
 import com.tajikmarket.tojikmorket.core.designsystem.theme.TojikMorketTheme
@@ -50,6 +51,8 @@ fun DeliverConfirmationDialog(
 
     AlertDialog(
         onDismissRequest = { if (!isSubmitting) onDismiss() },
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = true),
         title = {
             Text(
                 text = stringResource(R.string.ui_deliver_dialog_title),

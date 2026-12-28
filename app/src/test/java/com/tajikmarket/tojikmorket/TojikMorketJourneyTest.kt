@@ -1,0 +1,248 @@
+package com.tajikmarket.tojikmorket
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navOptions
+import com.tajikmarket.tojikmorket.core.designsystem.theme.TojikMorketTheme
+import com.tajikmarket.tojikmorket.core.model.ThemeMode
+import com.tajikmarket.tojikmorket.core.testing.FakeAuthRepository
+import com.tajikmarket.tojikmorket.core.testing.FakeIdempotencyKeyGenerator
+import com.tajikmarket.tojikmorket.core.testing.FakeImageCompressor
+import com.tajikmarket.tojikmorket.core.testing.FakeNetworkMonitor
+import com.tajikmarket.tojikmorket.core.testing.FakeParcelRepository
+import com.tajikmarket.tojikmorket.core.testing.FakeThemeRepository
+import com.tajikmarket.tojikmorket.core.testing.TestFixtures
+import com.tajikmarket.tojikmorket.feature.additem.AddItemRoute
+import com.tajikmarket.tojikmorket.feature.additem.AddItemViewModel
+import com.tajikmarket.tojikmorket.feature.additem.navigation.AddItemNavRoute
+import com.tajikmarket.tojikmorket.feature.auth.LoginRoute
+import com.tajikmarket.tojikmorket.feature.auth.LoginViewModel
+import com.tajikmarket.tojikmorket.feature.auth.navigation.LoginNavRoute
+import com.tajikmarket.tojikmorket.feature.home.HomeRoute
+import com.tajikmarket.tojikmorket.feature.home.HomeViewModel
+import com.tajikmarket.tojikmorket.feature.home.navigation.ADDED_TRACKING_CODE_KEY
+import com.tajikmarket.tojikmorket.feature.home.navigation.HomeNavRoute
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowTrace
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "w411dp-h915dp-xxhdpi")
+class TojikMorketJourneyTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    @Before
+    fun setUp() {
+        ShadowTrace.setEnabled(false)
+    }
+
+    @Test
+    fun unauthenticatedLaunchLogsInAndNavigatesToHome() {
+        setJourneyContent(initialAuthenticated = false)
+
+        composeRule.onNodeWithText("Phone number").performTextInput("900000001")
+        composeRule.onNodeWithText("Password").performTextInput("secret")
+        composeRule.onNodeWithText("Sign in").performClick()
+
+        composeRule.onNodeWithText("Active").assertIsDisplayed()
+        composeRule.onNodeWithText("PK-74291038").assertIsDisplayed()
+    }
+
+    @Test
+    fun themeToggleSwitchesToDarkAndPersists() {
+        val themeRepo = FakeThemeRepository(ThemeMode.LIGHT)
+        setJourneyContent(initialAuthenticated = true, themeRepo = themeRepo)
+
+        composeRule.onNodeWithContentDescription("Switch to dark theme").performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(ThemeMode.DARK, themeRepo.currentMode)
+    }
+
+    @Test
+    fun expandingActiveCardRevealsDetailsCostAndDeliveredButton() {
+        setJourneyContent(initialAuthenticated = true)
+
+        composeRule.onNodeWithText("PK-74291038").performClick()
+
+        composeRule.onNodeWithText("Farrukh Rahimov").assertIsDisplayed()
+        composeRule.onNodeWithText("+992935551122").assertIsDisplayed()
+        composeRule.onNodeWithText("3 days × 10 TJS/day = 30 TJS").assertIsDisplayed()
+        composeRule.onNodeWithText("Delivered").assertIsDisplayed()
+    }
+
+    @Test
+    fun deliveringItemShowsCalculatedFeeAndMovesToHandedOver() {
+        setJourneyContent(initialAuthenticated = true)
+
+        composeRule.onNodeWithText("PK-74291038").performClick()
+        composeRule.onNodeWithText("Delivered").performClick()
+
+        composeRule.onNodeWithText("Confirm handover").assertIsDisplayed()
+        composeRule.onNode(hasText("Collect 30 TJS", substring = true)).assertIsDisplayed()
+        composeRule.onNodeWithText("4-digit pickup code").performTextInput("1234")
+        composeRule.onNodeWithText("Confirm delivery").performClick()
+
+        composeRule.waitUntil(timeoutMillis = 3_000L) {
+            composeRule.onAllNodesWithText("Confirm handover").fetchSemanticsNodes().isEmpty()
+        }
+        composeRule.onNodeWithText("Handed Over").performClick()
+        composeRule.onNodeWithText("PK-74291038").assertIsDisplayed()
+    }
+
+    @Test
+    fun addItemValidatesEmptyFieldsAndSubmitsBackToActiveList() {
+        val parcelRepo =
+            FakeParcelRepository(
+                initialParcels =
+                    listOf(
+                        TestFixtures.activeParcel3Days.copy(imageUrl = ""),
+                        TestFixtures.deliveredParcel.copy(imageUrl = ""),
+                    ),
+            ).apply {
+                nextCreatedTrackingCode = "PK-NEW12345"
+            }
+        val addItemViewModel =
+            AddItemViewModel(
+                parcelRepository = parcelRepo,
+                imageCompressor = FakeImageCompressor(),
+                idempotencyKeyGenerator = FakeIdempotencyKeyGenerator(),
+            )
+        setJourneyContent(
+            initialAuthenticated = true,
+            parcelRepo = parcelRepo,
+            addItemViewModel = addItemViewModel,
+        )
+
+        composeRule.onNodeWithContentDescription("Add item").performClick()
+        val submitButton = hasText("Add item") and hasClickAction()
+        composeRule.onNode(submitButton).performScrollTo().performClick()
+        composeRule.onNodeWithText("Add a photo of the item").assertIsDisplayed()
+
+        addItemViewModel.onPhotoSelected("file:///tmp/demo.jpg")
+        composeRule.onNodeWithText("Seller name").performScrollTo().performTextInput("Seller Test")
+        composeRule.onNodeWithText("Seller phone").performScrollTo().performTextInput("901112233")
+        composeRule.onNodeWithText("Buyer name").performScrollTo().performTextInput("Buyer Test")
+        composeRule.onNodeWithText("Buyer phone").performScrollTo().performTextInput("935554433")
+        composeRule.onNode(submitButton).performScrollTo().performClick()
+
+        composeRule.waitUntil(timeoutMillis = 3_000L) {
+            composeRule.onAllNodesWithText("PK-NEW12345").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("PK-NEW12345").assertIsDisplayed()
+    }
+
+    private fun setJourneyContent(
+        initialAuthenticated: Boolean,
+        authRepo: FakeAuthRepository = FakeAuthRepository(),
+        parcelRepo: FakeParcelRepository =
+            FakeParcelRepository(
+                initialParcels =
+                    listOf(
+                        TestFixtures.activeParcel3Days.copy(imageUrl = ""),
+                        TestFixtures.deliveredParcel.copy(imageUrl = ""),
+                    ),
+            ),
+        themeRepo: FakeThemeRepository = FakeThemeRepository(ThemeMode.LIGHT),
+        networkMonitor: FakeNetworkMonitor = FakeNetworkMonitor(true),
+        addItemViewModel: AddItemViewModel =
+            AddItemViewModel(
+                parcelRepository = parcelRepo,
+                imageCompressor = FakeImageCompressor(),
+                idempotencyKeyGenerator = FakeIdempotencyKeyGenerator(),
+            ),
+    ) {
+        composeRule.setContent {
+            val mode by themeRepo.themeModeFlow.collectAsStateWithLifecycle(initialValue = ThemeMode.LIGHT)
+            TojikMorketTheme(darkTheme = mode == ThemeMode.DARK) {
+                JourneyNavHost(
+                    initialAuthenticated = initialAuthenticated,
+                    authRepo = authRepo,
+                    parcelRepo = parcelRepo,
+                    themeRepo = themeRepo,
+                    networkMonitor = networkMonitor,
+                    addItemViewModel = addItemViewModel,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun JourneyNavHost(
+    initialAuthenticated: Boolean,
+    authRepo: FakeAuthRepository,
+    parcelRepo: FakeParcelRepository,
+    themeRepo: FakeThemeRepository,
+    networkMonitor: FakeNetworkMonitor,
+    addItemViewModel: AddItemViewModel,
+) {
+    val navController = rememberNavController()
+    val loginViewModel = remember { LoginViewModel(authRepo) }
+    val homeViewModel = remember { HomeViewModel(parcelRepo, authRepo, themeRepo, networkMonitor) }
+
+    NavHost(
+        navController = navController,
+        startDestination = if (initialAuthenticated) HomeNavRoute else LoginNavRoute,
+    ) {
+        composable<LoginNavRoute> {
+            LoginRoute(
+                onLoginSuccess = {
+                    val options =
+                        navOptions {
+                            popUpTo(LoginNavRoute) { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    navController.navigate(HomeNavRoute, options)
+                },
+                viewModel = loginViewModel,
+            )
+        }
+        composable<HomeNavRoute> { backStackEntry ->
+            val addedCode by backStackEntry.savedStateHandle
+                .getStateFlow<String?>(ADDED_TRACKING_CODE_KEY, null)
+                .collectAsStateWithLifecycle()
+            HomeRoute(
+                onNavigateToAddItem = { navController.navigate(AddItemNavRoute) },
+                addedTrackingCode = addedCode,
+                onAddedTrackingCodeConsumed = {
+                    backStackEntry.savedStateHandle[ADDED_TRACKING_CODE_KEY] = null
+                },
+                viewModel = homeViewModel,
+            )
+        }
+        composable<AddItemNavRoute> {
+            AddItemRoute(
+                onNavigateBack = { navController.popBackStack() },
+                onItemAdded = { trackingCode ->
+                    navController.previousBackStackEntry
+                        ?.savedStateHandle
+                        ?.set(ADDED_TRACKING_CODE_KEY, trackingCode)
+                    navController.popBackStack()
+                },
+                viewModel = addItemViewModel,
+            )
+        }
+    }
+}
