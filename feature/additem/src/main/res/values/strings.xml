@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="additem_title">Add item</string>
+    <string name="additem_back_desc">Back</string>
+    <string name="additem_photo_section">Item photo</string>
+    <string name="additem_photo_placeholder">Take a photo or choose one from your gallery</string>
+    <string name="additem_photo_preview_desc">Selected item photo</string>
+    <string name="additem_take_photo">Take photo</string>
+    <string name="additem_choose_gallery">Gallery</string>
+    <string name="additem_change_photo">Replace</string>
+    <string name="additem_remove_photo">Remove</string>
+    <string name="additem_seller_section">Seller details</string>
+    <string name="additem_seller_name_label">Seller name</string>
+    <string name="additem_seller_phone_label">Seller phone</string>
+    <string name="additem_buyer_section">Buyer details</string>
+    <string name="additem_buyer_name_label">Buyer name</string>
+    <string name="additem_buyer_phone_label">Buyer phone</string>
+    <string name="additem_phone_placeholder">+992 90 000 00 00</string>
+    <string name="additem_notes_label">Notes (optional)</string>
+    <string name="additem_submit">Add item</string>
+    <string name="additem_error_photo_required">Add a photo of the item</string>
+    <string name="additem_error_required">Required</string>
+    <string name="additem_error_phone_invalid">Enter a valid Tajikistan phone number</string>
+    <string name="additem_error_camera_permission">Camera permission is needed to take a photo.</string>
+</resources>

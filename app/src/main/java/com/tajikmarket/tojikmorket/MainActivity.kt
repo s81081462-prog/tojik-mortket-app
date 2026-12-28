@@ -23,9 +23,12 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navOptions
 import com.tajikmarket.tojikmorket.core.designsystem.theme.TojikMorketTheme
 import com.tajikmarket.tojikmorket.core.model.ThemeMode
+import com.tajikmarket.tojikmorket.feature.additem.navigation.addItemScreen
+import com.tajikmarket.tojikmorket.feature.additem.navigation.navigateToAddItem
 import com.tajikmarket.tojikmorket.feature.auth.navigation.LoginNavRoute
 import com.tajikmarket.tojikmorket.feature.auth.navigation.loginScreen
 import com.tajikmarket.tojikmorket.feature.auth.navigation.navigateToLogin
+import com.tajikmarket.tojikmorket.feature.home.navigation.ADDED_TRACKING_CODE_KEY
 import com.tajikmarket.tojikmorket.feature.home.navigation.HomeNavRoute
 import com.tajikmarket.tojikmorket.feature.home.navigation.homeScreen
 import com.tajikmarket.tojikmorket.feature.home.navigation.navigateToHome
@@ -131,6 +134,17 @@ private fun TojikMorketAppNavHost(isAuthenticated: Boolean) {
                 navController.navigateToHome(options)
             },
         )
-        homeScreen(onNavigateToAddItem = {})
+        homeScreen(
+            onNavigateToAddItem = { navController.navigateToAddItem() },
+        )
+        addItemScreen(
+            onNavigateBack = { navController.popBackStack() },
+            onItemAdded = { trackingCode ->
+                navController.previousBackStackEntry
+                    ?.savedStateHandle
+                    ?.set(ADDED_TRACKING_CODE_KEY, trackingCode)
+                navController.popBackStack()
+            },
+        )
     }
 }
