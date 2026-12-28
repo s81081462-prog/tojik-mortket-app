@@ -1,0 +1,26 @@
+syntax = "proto3";
+
+option java_package = "com.tajikmarket.tojikmorket.core.datastore.proto";
+option java_multiple_files = true;
+
+enum ThemeModeProto {
+  THEME_MODE_SYSTEM = 0;
+  THEME_MODE_LIGHT = 1;
+  THEME_MODE_DARK = 2;
+}
+
+message UserSessionPreferences {
+  bytes encrypted_access_token = 1;
+  bytes encrypted_refresh_token = 2;
+  string keeper_id = 3;
+  string keeper_full_name = 4;
+  string keeper_shop_name = 5;
+  string keeper_phone = 6;
+  string keeper_address = 7;
+  bool keeper_is_active = 8;
+  string keeper_created_at = 9;
+  ThemeModeProto theme_mode = 10;
+  double cached_daily_storage_fee = 11;
+  string cached_currency = 12;
+  bool has_cached_daily_rate = 13;
+}
