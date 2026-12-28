@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="auth_title">Tojik morket</string>
+    <string name="auth_subtitle">Вуруди нигаҳдоранда</string>
+    <string name="auth_phone_label">Рақами телефон</string>
+    <string name="auth_phone_placeholder">+992 90 000 00 01</string>
+    <string name="auth_password_label">Рамз</string>
+    <string name="auth_show_password">Нишон додани рамз</string>
+    <string name="auth_hide_password">Пинҳон кардани рамз</string>
+    <string name="auth_sign_in">Ворид шудан</string>
+    <string name="auth_error_phone_required">Рақами телефонро ворид кунед</string>
+    <string name="auth_error_phone_invalid">Рақами дурусти телефони Тоҷикистонро ворид кунед</string>
+    <string name="auth_error_password_required">Рамзро ворид кунед</string>
+</resources>

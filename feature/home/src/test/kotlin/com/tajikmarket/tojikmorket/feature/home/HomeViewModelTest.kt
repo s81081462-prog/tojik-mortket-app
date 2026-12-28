@@ -2,8 +2,10 @@ package com.tajikmarket.tojikmorket.feature.home
 
 import app.cash.turbine.test
 import com.tajikmarket.tojikmorket.core.model.AppError
+import com.tajikmarket.tojikmorket.core.model.AppLanguage
 import com.tajikmarket.tojikmorket.core.model.ThemeMode
 import com.tajikmarket.tojikmorket.core.testing.FakeAuthRepository
+import com.tajikmarket.tojikmorket.core.testing.FakeLanguageRepository
 import com.tajikmarket.tojikmorket.core.testing.FakeNetworkMonitor
 import com.tajikmarket.tojikmorket.core.testing.FakeParcelRepository
 import com.tajikmarket.tojikmorket.core.testing.FakeThemeRepository
@@ -165,10 +167,27 @@ class HomeViewModelTest {
             }
         }
 
+    @Test
+    fun selectsLanguageViaLanguageRepository() =
+        runTest {
+            val languageRepo = FakeLanguageRepository()
+            val viewModel = createViewModel(languageRepo = languageRepo)
+
+            viewModel.uiState.test {
+                assertEquals(AppLanguage.TAJIK, expectMostRecentItem().appLanguage)
+
+                viewModel.onLanguageSelected(AppLanguage.ENGLISH)
+                assertEquals(AppLanguage.ENGLISH, expectMostRecentItem().appLanguage)
+                assertEquals(AppLanguage.ENGLISH, languageRepo.currentLanguage)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
     private fun createViewModel(
         parcelRepo: FakeParcelRepository = FakeParcelRepository(listOf(TestFixtures.activeParcel3Days)),
         authRepo: FakeAuthRepository = FakeAuthRepository(),
         themeRepo: FakeThemeRepository = FakeThemeRepository(),
+        languageRepo: FakeLanguageRepository = FakeLanguageRepository(),
         networkMonitor: FakeNetworkMonitor = FakeNetworkMonitor(true),
-    ): HomeViewModel = HomeViewModel(parcelRepo, authRepo, themeRepo, networkMonitor)
+    ): HomeViewModel = HomeViewModel(parcelRepo, authRepo, themeRepo, languageRepo, networkMonitor)
 }

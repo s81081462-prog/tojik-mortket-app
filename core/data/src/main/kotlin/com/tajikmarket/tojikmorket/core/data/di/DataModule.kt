@@ -2,7 +2,9 @@ package com.tajikmarket.tojikmorket.core.data.di
 
 import com.tajikmarket.tojikmorket.core.data.repository.AuthRepository
 import com.tajikmarket.tojikmorket.core.data.repository.DefaultAuthRepository
+import com.tajikmarket.tojikmorket.core.data.repository.DefaultLanguageRepository
 import com.tajikmarket.tojikmorket.core.data.repository.DefaultThemeRepository
+import com.tajikmarket.tojikmorket.core.data.repository.LanguageRepository
 import com.tajikmarket.tojikmorket.core.data.repository.OfflineFirstParcelRepository
 import com.tajikmarket.tojikmorket.core.data.repository.ParcelRepository
 import com.tajikmarket.tojikmorket.core.data.repository.ThemeRepository
@@ -30,6 +32,10 @@ internal abstract class DataModule {
     @Binds
     @Singleton
     abstract fun bindThemeRepository(impl: DefaultThemeRepository): ThemeRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindLanguageRepository(impl: DefaultLanguageRepository): LanguageRepository
 
     @Binds
     @Singleton

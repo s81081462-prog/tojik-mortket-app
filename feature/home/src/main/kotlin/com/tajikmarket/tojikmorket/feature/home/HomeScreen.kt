@@ -47,6 +47,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tajikmarket.tojikmorket.core.designsystem.component.EmptyStateView
 import com.tajikmarket.tojikmorket.core.designsystem.component.TojikTopAppBar
 import com.tajikmarket.tojikmorket.core.designsystem.theme.TojikMorketTheme
+import com.tajikmarket.tojikmorket.core.model.AppLanguage
 import com.tajikmarket.tojikmorket.core.model.Parcel
 import com.tajikmarket.tojikmorket.core.model.ParcelStatus
 import com.tajikmarket.tojikmorket.core.model.ThemeMode
@@ -92,6 +93,7 @@ fun HomeRoute(
         onRefresh = viewModel::onRefresh,
         onLoadMore = viewModel::onLoadMore,
         onToggleTheme = viewModel::onToggleTheme,
+        onLanguageSelected = viewModel::onLanguageSelected,
         onOpenProfileSheet = viewModel::onOpenProfileSheet,
         onDismissProfileSheet = viewModel::onDismissProfileSheet,
         onNavigateToAddItem = onNavigateToAddItem,
@@ -131,6 +133,7 @@ internal fun HomeScreen(
     onRefresh: () -> Unit,
     onLoadMore: () -> Unit,
     onToggleTheme: (Boolean) -> Unit,
+    onLanguageSelected: (AppLanguage) -> Unit,
     onOpenProfileSheet: () -> Unit,
     onDismissProfileSheet: () -> Unit,
     onNavigateToAddItem: () -> Unit,
@@ -191,6 +194,7 @@ internal fun HomeScreen(
     HomeOverlays(
         uiState = uiState,
         onDismissProfileSheet = onDismissProfileSheet,
+        onLanguageSelected = onLanguageSelected,
         onLogout = onLogout,
         onPickupCodeChanged = onPickupCodeChanged,
         onConfirmDeliver = onConfirmDeliver,
@@ -330,6 +334,7 @@ private fun HomeEmptyState(tab: HomeTab) {
 private fun HomeOverlays(
     uiState: HomeUiState,
     onDismissProfileSheet: () -> Unit,
+    onLanguageSelected: (AppLanguage) -> Unit,
     onLogout: () -> Unit,
     onPickupCodeChanged: (String) -> Unit,
     onConfirmDeliver: () -> Unit,
@@ -342,6 +347,8 @@ private fun HomeOverlays(
             profile = uiState.keeperProfile,
             dailyStorageFee = uiState.dailyStorageFee,
             currency = uiState.currency,
+            currentLanguage = uiState.appLanguage,
+            onLanguageSelected = onLanguageSelected,
             onLogout = onLogout,
             onDismiss = onDismissProfileSheet,
         )
@@ -409,6 +416,7 @@ private fun HomeScreenPreview() {
             onRefresh = {},
             onLoadMore = {},
             onToggleTheme = {},
+            onLanguageSelected = {},
             onOpenProfileSheet = {},
             onDismissProfileSheet = {},
             onNavigateToAddItem = {},

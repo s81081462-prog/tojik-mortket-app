@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Tojik morket</string>
+    <string name="splash_subtitle">Нигаҳдорӣ ва супоридани молҳо</string>
+    <string name="splash_continue">Давом додан</string>
+    <string name="splash_change_language_desc">Иваз кардани забон</string>
+    <string name="language_tajik">Тоҷикӣ</string>
+    <string name="language_english">English</string>
+</resources>

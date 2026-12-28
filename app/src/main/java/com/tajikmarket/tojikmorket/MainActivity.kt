@@ -6,6 +6,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -21,6 +22,7 @@ import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navOptions
+import com.tajikmarket.tojikmorket.core.designsystem.theme.ProvideAppLanguage
 import com.tajikmarket.tojikmorket.core.designsystem.theme.TojikMorketTheme
 import com.tajikmarket.tojikmorket.core.model.ThemeMode
 import com.tajikmarket.tojikmorket.feature.additem.navigation.addItemScreen
@@ -32,6 +34,7 @@ import com.tajikmarket.tojikmorket.feature.home.navigation.ADDED_TRACKING_CODE_K
 import com.tajikmarket.tojikmorket.feature.home.navigation.HomeNavRoute
 import com.tajikmarket.tojikmorket.feature.home.navigation.homeScreen
 import com.tajikmarket.tojikmorket.feature.home.navigation.navigateToHome
+import com.tajikmarket.tojikmorket.splash.SplashScreen
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.onEach
@@ -65,26 +68,42 @@ class MainActivity : ComponentActivity() {
             val state = uiState
             if (state is MainActivityUiState.Success) {
                 val darkTheme = shouldUseDarkTheme(state.themeMode)
-                DisposableEffect(darkTheme) {
-                    enableEdgeToEdge(
-                        statusBarStyle =
-                            SystemBarStyle.auto(
-                                android.graphics.Color.TRANSPARENT,
-                                android.graphics.Color.TRANSPARENT,
-                            ) { darkTheme },
-                        navigationBarStyle =
-                            SystemBarStyle.auto(
-                                android.graphics.Color.TRANSPARENT,
-                                android.graphics.Color.TRANSPARENT,
-                            ) { darkTheme },
-                    )
-                    onDispose {}
-                }
-
-                TojikMorketTheme(darkTheme = darkTheme) {
-                    TojikMorketAppNavHost(isAuthenticated = state.isAuthenticated)
+                UpdateEdgeToEdge(darkTheme = darkTheme)
+                ProvideAppLanguage(language = state.appLanguage) {
+                    TojikMorketTheme(darkTheme = darkTheme) {
+                        Crossfade(targetState = state.showSplash, label = "splash_to_content") { showSplash ->
+                            if (showSplash) {
+                                SplashScreen(
+                                    currentLanguage = state.appLanguage,
+                                    onLanguageSelected = viewModel::onLanguageSelected,
+                                    onContinue = viewModel::onSplashFinished,
+                                )
+                            } else {
+                                TojikMorketAppNavHost(isAuthenticated = state.isAuthenticated)
+                            }
+                        }
+                    }
                 }
             }
+        }
+    }
+
+    @Composable
+    private fun UpdateEdgeToEdge(darkTheme: Boolean) {
+        DisposableEffect(darkTheme) {
+            enableEdgeToEdge(
+                statusBarStyle =
+                    SystemBarStyle.auto(
+                        android.graphics.Color.TRANSPARENT,
+                        android.graphics.Color.TRANSPARENT,
+                    ) { darkTheme },
+                navigationBarStyle =
+                    SystemBarStyle.auto(
+                        android.graphics.Color.TRANSPARENT,
+                        android.graphics.Color.TRANSPARENT,
+                    ) { darkTheme },
+            )
+            onDispose {}
         }
     }
 }

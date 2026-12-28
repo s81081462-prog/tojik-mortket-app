@@ -3,9 +3,11 @@ package com.tajikmarket.tojikmorket.feature.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.tajikmarket.tojikmorket.core.data.repository.AuthRepository
+import com.tajikmarket.tojikmorket.core.data.repository.LanguageRepository
 import com.tajikmarket.tojikmorket.core.data.repository.ParcelRepository
 import com.tajikmarket.tojikmorket.core.data.repository.ThemeRepository
 import com.tajikmarket.tojikmorket.core.data.util.NetworkMonitor
+import com.tajikmarket.tojikmorket.core.model.AppLanguage
 import com.tajikmarket.tojikmorket.core.model.AppResult
 import com.tajikmarket.tojikmorket.core.model.Parcel
 import com.tajikmarket.tojikmorket.core.model.ParcelStatus
@@ -50,6 +52,7 @@ class HomeViewModel
         private val parcelRepository: ParcelRepository,
         private val authRepository: AuthRepository,
         private val themeRepository: ThemeRepository,
+        private val languageRepository: LanguageRepository,
         networkMonitor: NetworkMonitor,
     ) : ViewModel() {
         private val localState = MutableStateFlow(HomeLocalState())
@@ -69,11 +72,12 @@ class HomeViewModel
                 },
                 combine(
                     themeRepository.themeModeFlow,
+                    languageRepository.appLanguageFlow,
                     networkMonitor.isOnline,
                     localState,
                     cooldownByParcelId,
-                ) { themeMode, isOnline, local, cooldowns ->
-                    UiAuxState(themeMode, isOnline, local, cooldowns)
+                ) { themeMode, appLanguage, isOnline, local, cooldowns ->
+                    UiAuxState(themeMode, appLanguage, isOnline, local, cooldowns)
                 },
             ) { (active, handedOver, session), aux ->
                 buildUiState(active, handedOver, session, aux)
@@ -298,6 +302,12 @@ class HomeViewModel
             localState.update { it.copy(snackbarEvent = null) }
         }
 
+        fun onLanguageSelected(language: AppLanguage) {
+            viewModelScope.launch {
+                languageRepository.setAppLanguage(language)
+            }
+        }
+
         fun onLogout() {
             viewModelScope.launch {
                 localState.update { it.copy(showProfileSheet = false, deliverDialog = null) }
@@ -341,6 +351,7 @@ class HomeViewModel
                 dailyStorageFee = session.cachedDailyStorageFee,
                 currency = session.cachedCurrency,
                 themeMode = aux.themeMode,
+                appLanguage = aux.appLanguage,
                 isOnline = aux.isOnline,
                 isRefreshing = local.isRefreshing,
                 isLoadingMore = local.isLoadingMore,
@@ -355,6 +366,7 @@ class HomeViewModel
 
         private data class UiAuxState(
             val themeMode: ThemeMode,
+            val appLanguage: AppLanguage,
             val isOnline: Boolean,
             val local: HomeLocalState,
             val cooldowns: Map<String, Int>,

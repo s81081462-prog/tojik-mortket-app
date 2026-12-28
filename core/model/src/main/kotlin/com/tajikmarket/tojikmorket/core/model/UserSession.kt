@@ -6,4 +6,5 @@ data class UserSession(
     val themeMode: ThemeMode,
     val cachedDailyStorageFee: Double?,
     val cachedCurrency: String?,
+    val appLanguage: AppLanguage = AppLanguage.TAJIK,
 )

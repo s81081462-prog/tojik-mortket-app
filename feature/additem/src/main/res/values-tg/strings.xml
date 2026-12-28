@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="additem_title">Илова кардани мол</string>
+    <string name="additem_back_desc">Бозгашт</string>
+    <string name="additem_photo_section">Сурати мол</string>
+    <string name="additem_photo_placeholder">Сурат гиред ё аз галерея интихоб кунед</string>
+    <string name="additem_photo_preview_desc">Сурати интихобшудаи мол</string>
+    <string name="additem_take_photo">Сурат гирифтан</string>
+    <string name="additem_choose_gallery">Галерея</string>
+    <string name="additem_change_photo">Иваз кардан</string>
+    <string name="additem_remove_photo">Нест кардан</string>
+    <string name="additem_seller_section">Маълумоти фурӯшанда</string>
+    <string name="additem_seller_name_label">Номи фурӯшанда</string>
+    <string name="additem_seller_phone_label">Телефони фурӯшанда</string>
+    <string name="additem_buyer_section">Маълумоти харидор</string>
+    <string name="additem_buyer_name_label">Номи харидор</string>
+    <string name="additem_buyer_phone_label">Телефони харидор</string>
+    <string name="additem_phone_placeholder">+992 90 000 00 00</string>
+    <string name="additem_notes_label">Қайдҳо (ихтиёрӣ)</string>
+    <string name="additem_submit">Илова кардани мол</string>
+    <string name="additem_error_photo_required">Сурати молро илова кунед</string>
+    <string name="additem_error_required">Ҳатмист</string>
+    <string name="additem_error_phone_invalid">Рақами дурусти телефони Тоҷикистонро ворид кунед</string>
+    <string name="additem_error_camera_permission">Барои гирифтани сурат иҷозати камера лозим аст.</string>
+</resources>

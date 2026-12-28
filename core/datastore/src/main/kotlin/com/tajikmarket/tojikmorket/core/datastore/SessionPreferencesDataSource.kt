@@ -1,5 +1,6 @@
 package com.tajikmarket.tojikmorket.core.datastore
 
+import com.tajikmarket.tojikmorket.core.model.AppLanguage
 import com.tajikmarket.tojikmorket.core.model.KeeperProfile
 import com.tajikmarket.tojikmorket.core.model.ThemeMode
 import com.tajikmarket.tojikmorket.core.model.UserSession
@@ -8,6 +9,7 @@ import kotlinx.coroutines.flow.Flow
 interface SessionPreferencesDataSource {
     val userSessionFlow: Flow<UserSession>
     val themeModeFlow: Flow<ThemeMode>
+    val appLanguageFlow: Flow<AppLanguage>
 
     suspend fun getAccessToken(): String?
 
@@ -26,6 +28,8 @@ interface SessionPreferencesDataSource {
     )
 
     suspend fun setThemeMode(themeMode: ThemeMode)
+
+    suspend fun setAppLanguage(language: AppLanguage)
 
     suspend fun clearAuthSession()
 }

@@ -2,7 +2,10 @@ package com.tajikmarket.tojikmorket
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -18,11 +21,14 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navOptions
+import com.tajikmarket.tojikmorket.core.designsystem.theme.ProvideAppLanguage
 import com.tajikmarket.tojikmorket.core.designsystem.theme.TojikMorketTheme
+import com.tajikmarket.tojikmorket.core.model.AppLanguage
 import com.tajikmarket.tojikmorket.core.model.ThemeMode
 import com.tajikmarket.tojikmorket.core.testing.FakeAuthRepository
 import com.tajikmarket.tojikmorket.core.testing.FakeIdempotencyKeyGenerator
 import com.tajikmarket.tojikmorket.core.testing.FakeImageCompressor
+import com.tajikmarket.tojikmorket.core.testing.FakeLanguageRepository
 import com.tajikmarket.tojikmorket.core.testing.FakeNetworkMonitor
 import com.tajikmarket.tojikmorket.core.testing.FakeParcelRepository
 import com.tajikmarket.tojikmorket.core.testing.FakeThemeRepository
@@ -37,6 +43,9 @@ import com.tajikmarket.tojikmorket.feature.home.HomeRoute
 import com.tajikmarket.tojikmorket.feature.home.HomeViewModel
 import com.tajikmarket.tojikmorket.feature.home.navigation.ADDED_TRACKING_CODE_KEY
 import com.tajikmarket.tojikmorket.feature.home.navigation.HomeNavRoute
+import com.tajikmarket.tojikmorket.splash.DEFAULT_SPLASH_AUTO_ADVANCE_MS
+import com.tajikmarket.tojikmorket.splash.SplashScreen
+import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
@@ -58,14 +67,57 @@ class TojikMorketJourneyTest {
     }
 
     @Test
+    fun splashScreenDefaultsToTajikAndSwitchesLanguageWithIcon() {
+        val languageRepo = FakeLanguageRepository()
+        setJourneyContent(
+            initialAuthenticated = false,
+            languageRepo = languageRepo,
+            startOnSplash = true,
+            splashAutoAdvanceDelayMs = null,
+        )
+
+        composeRule.onNodeWithText("Нигаҳдорӣ ва супоридани молҳо").assertIsDisplayed()
+        composeRule.onNodeWithText("Давом додан").assertIsDisplayed()
+
+        composeRule.onNodeWithContentDescription("Иваз кардани забон").performClick()
+        composeRule.onNodeWithText("English").performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(AppLanguage.ENGLISH, languageRepo.currentLanguage)
+        composeRule.onNodeWithText("Parcel storage & handover").assertIsDisplayed()
+        composeRule.onNodeWithText("Continue").assertIsDisplayed()
+
+        composeRule.onNodeWithText("Continue").performClick()
+        composeRule.onNodeWithText("Sign in").assertIsDisplayed()
+    }
+
+    @Test
+    fun splashScreenAutoAdvancesWhenIdle() {
+        composeRule.mainClock.autoAdvance = false
+        setJourneyContent(
+            initialAuthenticated = false,
+            startOnSplash = true,
+            splashAutoAdvanceDelayMs = DEFAULT_SPLASH_AUTO_ADVANCE_MS,
+        )
+
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.mainClock.advanceTimeBy(DEFAULT_SPLASH_AUTO_ADVANCE_MS + 500L)
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.mainClock.autoAdvance = true
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Ворид шудан").assertIsDisplayed()
+    }
+
+    @Test
     fun unauthenticatedLaunchLogsInAndNavigatesToHome() {
         setJourneyContent(initialAuthenticated = false)
 
-        composeRule.onNodeWithText("Phone number").performTextInput("900000001")
-        composeRule.onNodeWithText("Password").performTextInput("secret")
-        composeRule.onNodeWithText("Sign in").performClick()
+        composeRule.onNodeWithText("Рақами телефон").performTextInput("900000001")
+        composeRule.onNodeWithText("Рамз").performTextInput("secret")
+        composeRule.onNodeWithText("Ворид шудан").performClick()
 
-        composeRule.onNodeWithText("Active").assertIsDisplayed()
+        composeRule.onNodeWithText("Фаъол").assertIsDisplayed()
         composeRule.onNodeWithText("PK-74291038").assertIsDisplayed()
     }
 
@@ -74,7 +126,7 @@ class TojikMorketJourneyTest {
         val themeRepo = FakeThemeRepository(ThemeMode.LIGHT)
         setJourneyContent(initialAuthenticated = true, themeRepo = themeRepo)
 
-        composeRule.onNodeWithContentDescription("Switch to dark theme").performClick()
+        composeRule.onNodeWithContentDescription("Гузаштан ба реҷаи торик").performClick()
         composeRule.waitForIdle()
 
         assertEquals(ThemeMode.DARK, themeRepo.currentMode)
@@ -88,8 +140,8 @@ class TojikMorketJourneyTest {
 
         composeRule.onNodeWithText("Farrukh Rahimov").assertIsDisplayed()
         composeRule.onNodeWithText("+992935551122").assertIsDisplayed()
-        composeRule.onNodeWithText("3 days × 10 TJS/day = 30 TJS").assertIsDisplayed()
-        composeRule.onNodeWithText("Delivered").assertIsDisplayed()
+        composeRule.onNodeWithText("3 рӯз × 10 TJS/рӯз = 30 TJS").assertIsDisplayed()
+        composeRule.onNodeWithText("Супорида шуд").assertIsDisplayed()
     }
 
     @Test
@@ -97,17 +149,17 @@ class TojikMorketJourneyTest {
         setJourneyContent(initialAuthenticated = true)
 
         composeRule.onNodeWithText("PK-74291038").performClick()
-        composeRule.onNodeWithText("Delivered").performClick()
+        composeRule.onNodeWithText("Супорида шуд").performClick()
 
-        composeRule.onNodeWithText("Confirm handover").assertIsDisplayed()
-        composeRule.onNode(hasText("Collect 30 TJS", substring = true)).assertIsDisplayed()
-        composeRule.onNodeWithText("4-digit pickup code").performTextInput("1234")
-        composeRule.onNodeWithText("Confirm delivery").performClick()
+        composeRule.onNodeWithText("Тасдиқи супоридан").assertIsDisplayed()
+        composeRule.onNode(hasText("Аз Madina Saidova маблағи 30 TJS", substring = true)).assertIsDisplayed()
+        composeRule.onNodeWithText("Коди 4-рақамаи гирифтан").performTextInput("1234")
+        composeRule.onNodeWithText("Тасдиқ кардан").performClick()
 
         composeRule.waitUntil(timeoutMillis = 3_000L) {
-            composeRule.onAllNodesWithText("Confirm handover").fetchSemanticsNodes().isEmpty()
+            composeRule.onAllNodesWithText("Тасдиқи супоридан").fetchSemanticsNodes().isEmpty()
         }
-        composeRule.onNodeWithText("Handed Over").performClick()
+        composeRule.onNodeWithText("Супоридашуда").performClick()
         composeRule.onNodeWithText("PK-74291038").assertIsDisplayed()
     }
 
@@ -135,16 +187,16 @@ class TojikMorketJourneyTest {
             addItemViewModel = addItemViewModel,
         )
 
-        composeRule.onNodeWithContentDescription("Add item").performClick()
-        val submitButton = hasText("Add item") and hasClickAction()
+        composeRule.onNodeWithContentDescription("Илова кардани мол").performClick()
+        val submitButton = hasText("Илова кардани мол") and hasClickAction()
         composeRule.onNode(submitButton).performScrollTo().performClick()
-        composeRule.onNodeWithText("Add a photo of the item").assertIsDisplayed()
+        composeRule.onNodeWithText("Сурати молро илова кунед").assertIsDisplayed()
 
         addItemViewModel.onPhotoSelected("file:///tmp/demo.jpg")
-        composeRule.onNodeWithText("Seller name").performScrollTo().performTextInput("Seller Test")
-        composeRule.onNodeWithText("Seller phone").performScrollTo().performTextInput("901112233")
-        composeRule.onNodeWithText("Buyer name").performScrollTo().performTextInput("Buyer Test")
-        composeRule.onNodeWithText("Buyer phone").performScrollTo().performTextInput("935554433")
+        composeRule.onNodeWithText("Номи фурӯшанда").performScrollTo().performTextInput("Seller Test")
+        composeRule.onNodeWithText("Телефони фурӯшанда").performScrollTo().performTextInput("901112233")
+        composeRule.onNodeWithText("Номи харидор").performScrollTo().performTextInput("Buyer Test")
+        composeRule.onNodeWithText("Телефони харидор").performScrollTo().performTextInput("935554433")
         composeRule.onNode(submitButton).performScrollTo().performClick()
 
         composeRule.waitUntil(timeoutMillis = 3_000L) {
@@ -165,7 +217,10 @@ class TojikMorketJourneyTest {
                     ),
             ),
         themeRepo: FakeThemeRepository = FakeThemeRepository(ThemeMode.LIGHT),
+        languageRepo: FakeLanguageRepository = FakeLanguageRepository(),
         networkMonitor: FakeNetworkMonitor = FakeNetworkMonitor(true),
+        startOnSplash: Boolean = false,
+        splashAutoAdvanceDelayMs: Long? = null,
         addItemViewModel: AddItemViewModel =
             AddItemViewModel(
                 parcelRepository = parcelRepo,
@@ -175,15 +230,35 @@ class TojikMorketJourneyTest {
     ) {
         composeRule.setContent {
             val mode by themeRepo.themeModeFlow.collectAsStateWithLifecycle(initialValue = ThemeMode.LIGHT)
-            TojikMorketTheme(darkTheme = mode == ThemeMode.DARK) {
-                JourneyNavHost(
-                    initialAuthenticated = initialAuthenticated,
-                    authRepo = authRepo,
-                    parcelRepo = parcelRepo,
-                    themeRepo = themeRepo,
-                    networkMonitor = networkMonitor,
-                    addItemViewModel = addItemViewModel,
-                )
+            val language by languageRepo.appLanguageFlow.collectAsStateWithLifecycle(
+                initialValue = languageRepo.currentLanguage,
+            )
+            var showSplash by remember { mutableStateOf(startOnSplash) }
+            val scope = rememberCoroutineScope()
+
+            ProvideAppLanguage(language = language) {
+                TojikMorketTheme(darkTheme = mode == ThemeMode.DARK) {
+                    if (showSplash) {
+                        SplashScreen(
+                            currentLanguage = language,
+                            onLanguageSelected = { selected ->
+                                scope.launch { languageRepo.setAppLanguage(selected) }
+                            },
+                            onContinue = { showSplash = false },
+                            autoAdvanceDelayMs = splashAutoAdvanceDelayMs,
+                        )
+                    } else {
+                        JourneyNavHost(
+                            initialAuthenticated = initialAuthenticated,
+                            authRepo = authRepo,
+                            parcelRepo = parcelRepo,
+                            themeRepo = themeRepo,
+                            languageRepo = languageRepo,
+                            networkMonitor = networkMonitor,
+                            addItemViewModel = addItemViewModel,
+                        )
+                    }
+                }
             }
         }
     }
@@ -195,12 +270,13 @@ private fun JourneyNavHost(
     authRepo: FakeAuthRepository,
     parcelRepo: FakeParcelRepository,
     themeRepo: FakeThemeRepository,
+    languageRepo: FakeLanguageRepository,
     networkMonitor: FakeNetworkMonitor,
     addItemViewModel: AddItemViewModel,
 ) {
     val navController = rememberNavController()
     val loginViewModel = remember { LoginViewModel(authRepo) }
-    val homeViewModel = remember { HomeViewModel(parcelRepo, authRepo, themeRepo, networkMonitor) }
+    val homeViewModel = remember { HomeViewModel(parcelRepo, authRepo, themeRepo, languageRepo, networkMonitor) }
 
     NavHost(
         navController = navController,

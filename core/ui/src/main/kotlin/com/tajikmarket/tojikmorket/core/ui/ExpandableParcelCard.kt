@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.tajikmarket.tojikmorket.core.common.format.IsoDateFormatter
 import com.tajikmarket.tojikmorket.core.common.format.StorageCostFormatter
+import com.tajikmarket.tojikmorket.core.designsystem.theme.LocalAppLanguage
 import com.tajikmarket.tojikmorket.core.designsystem.theme.TojikMorketTheme
 import com.tajikmarket.tojikmorket.core.model.Parcel
 import com.tajikmarket.tojikmorket.core.model.ParcelStatus
@@ -161,6 +162,7 @@ private fun ExpandedParcelBody(
     onCallPhone: (String) -> Unit,
     onDeliverClick: () -> Unit,
 ) {
+    val languageTag = LocalAppLanguage.current.languageTag
     Column(
         modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -193,13 +195,13 @@ private fun ExpandedParcelBody(
         DateDetailRow(
             icon = Icons.Rounded.CalendarToday,
             label = stringResource(R.string.ui_received_label),
-            value = IsoDateFormatter.format(parcel.createdAt),
+            value = IsoDateFormatter.format(parcel.createdAt, languageTag = languageTag),
         )
         parcel.deliveredAt?.takeIf { parcel.status == ParcelStatus.DELIVERED }?.let { deliveredAt ->
             DateDetailRow(
                 icon = Icons.Rounded.CheckCircle,
                 label = stringResource(R.string.ui_handed_over_label),
-                value = IsoDateFormatter.format(deliveredAt),
+                value = IsoDateFormatter.format(deliveredAt, languageTag = languageTag),
             )
         }
         parcel.notes?.takeIf { it.isNotBlank() }?.let { notes ->

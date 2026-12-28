@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_storage_badge_single">%1$d рӯз · %2$s</string>
+    <string name="ui_storage_badge_plural">%1$d рӯз · %2$s</string>
+    <string name="ui_storage_breakdown_title">Ҳаққи нигаҳдорӣ</string>
+    <string name="ui_storage_breakdown_single">%1$d рӯз × %2$s/рӯз = %3$s</string>
+    <string name="ui_storage_breakdown_plural">%1$d рӯз × %2$s/рӯз = %3$s</string>
+    <string name="ui_seller_label">Фурӯшанда</string>
+    <string name="ui_buyer_label">Харидор</string>
+    <string name="ui_received_label">Қабул шуд</string>
+    <string name="ui_handed_over_label">Санаи супоридан</string>
+    <string name="ui_notes_label">Қайдҳо</string>
+    <string name="ui_delivered_button">Супорида шуд</string>
+    <string name="ui_parcel_photo_desc">Сурати мол %1$s</string>
+    <string name="ui_close_photo_desc">Пӯшидани сурат</string>
+    <string name="ui_expand_card_desc">Кушодани маълумоти мол</string>
+    <string name="ui_collapse_card_desc">Пӯшидани маълумоти мол</string>
+    <string name="ui_deliver_dialog_title">Тасдиқи супоридан</string>
+    <string name="ui_deliver_collect_message">Аз %3$s маблағи %1$s (%2$s) гиред.</string>
+    <string name="ui_deliver_pickup_code_label">Коди 4-рақамаи гирифтан</string>
+    <string name="ui_deliver_pickup_code_required">Коди 4-рақамаро ворид кунед</string>
+    <string name="ui_deliver_resend_code">Фиристодани дубораи код ба харидор</string>
+    <string name="ui_deliver_resend_cooldown">Дубора пас аз %1$d сония</string>
+    <string name="ui_deliver_locked_message">Кӯшишҳои нодуруст зиёданд. Гирифтан муваққатан баста шуд.</string>
+    <string name="ui_deliver_confirm">Тасдиқ кардан</string>
+    <string name="ui_cancel">Бекор кардан</string>
+    <string name="ui_offline_banner">Пайвасти интернет нест — молҳои захирашуда нишон дода мешаванд</string>
+</resources>

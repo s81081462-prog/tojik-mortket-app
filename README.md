@@ -25,6 +25,10 @@ feature/
   additem/               # Camera / Gallery photo picker, Tajikistan phone validation, idempotent submit
 ```
 
+## Localization
+
+The app defaults to **Tajik (`Тоҷикӣ`, `tg`)** regardless of device locale, with **English (`en`)** also available. Switch languages anytime using the globe icon on the **Splash Screen** or the language chips inside the **Keeper Profile** bottom sheet; the choice is persisted in Proto DataStore across restarts and logouts.
+
 ## Build Flavors
 
 ### 1. Standalone `demoDebug` (No Backend Required)

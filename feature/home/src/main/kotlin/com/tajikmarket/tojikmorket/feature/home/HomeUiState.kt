@@ -1,5 +1,6 @@
 package com.tajikmarket.tojikmorket.feature.home
 
+import com.tajikmarket.tojikmorket.core.model.AppLanguage
 import com.tajikmarket.tojikmorket.core.model.KeeperProfile
 import com.tajikmarket.tojikmorket.core.model.Parcel
 import com.tajikmarket.tojikmorket.core.model.ThemeMode
@@ -44,6 +45,7 @@ data class HomeUiState(
     val dailyStorageFee: Double? = null,
     val currency: String? = null,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val appLanguage: AppLanguage = AppLanguage.TAJIK,
     val isOnline: Boolean = true,
     val isRefreshing: Boolean = false,
     val isLoadingMore: Boolean = false,

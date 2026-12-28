@@ -17,6 +17,9 @@
     <string name="home_profile_address_label">Address</string>
     <string name="home_profile_daily_rate_label">Daily storage rate</string>
     <string name="home_profile_daily_rate_value">%1$s / day</string>
+    <string name="home_profile_language_label">Language</string>
+    <string name="home_profile_language_tajik">Тоҷикӣ</string>
+    <string name="home_profile_language_english">English</string>
     <string name="home_profile_logout">Log out</string>
     <string name="home_snackbar_delivered">Item %1$s delivered to buyer</string>
     <string name="home_snackbar_item_added">Item %1$s added — SMS sent to seller</string>

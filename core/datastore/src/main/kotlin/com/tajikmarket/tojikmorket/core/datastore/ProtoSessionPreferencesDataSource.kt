@@ -2,8 +2,10 @@ package com.tajikmarket.tojikmorket.core.datastore
 
 import androidx.datastore.core.DataStore
 import com.google.protobuf.ByteString
+import com.tajikmarket.tojikmorket.core.datastore.proto.AppLanguageProto
 import com.tajikmarket.tojikmorket.core.datastore.proto.ThemeModeProto
 import com.tajikmarket.tojikmorket.core.datastore.proto.UserSessionPreferences
+import com.tajikmarket.tojikmorket.core.model.AppLanguage
 import com.tajikmarket.tojikmorket.core.model.KeeperProfile
 import com.tajikmarket.tojikmorket.core.model.ThemeMode
 import com.tajikmarket.tojikmorket.core.model.UserSession
@@ -29,6 +31,11 @@ internal class ProtoSessionPreferencesDataSource
         override val themeModeFlow: Flow<ThemeMode> =
             dataStore.data
                 .map { prefs -> prefs.themeMode.asExternalModel() }
+                .distinctUntilChanged()
+
+        override val appLanguageFlow: Flow<AppLanguage> =
+            dataStore.data
+                .map { prefs -> prefs.appLanguage.asExternalModel() }
                 .distinctUntilChanged()
 
         override suspend fun getAccessToken(): String? {
@@ -102,6 +109,15 @@ internal class ProtoSessionPreferencesDataSource
             }
         }
 
+        override suspend fun setAppLanguage(language: AppLanguage) {
+            dataStore.updateData { current ->
+                current
+                    .toBuilder()
+                    .setAppLanguage(language.asProto())
+                    .build()
+            }
+        }
+
         override suspend fun clearAuthSession() {
             dataStore.updateData { current ->
                 current
@@ -144,20 +160,33 @@ internal class ProtoSessionPreferencesDataSource
                 themeMode = themeMode.asExternalModel(),
                 cachedDailyStorageFee = if (hasCachedDailyRate) cachedDailyStorageFee else null,
                 cachedCurrency = if (hasCachedDailyRate && cachedCurrency.isNotBlank()) cachedCurrency else null,
+                appLanguage = appLanguage.asExternalModel(),
             )
         }
+    }
 
-        private fun ThemeModeProto.asExternalModel(): ThemeMode =
-            when (this) {
-                ThemeModeProto.THEME_MODE_LIGHT -> ThemeMode.LIGHT
-                ThemeModeProto.THEME_MODE_DARK -> ThemeMode.DARK
-                ThemeModeProto.THEME_MODE_SYSTEM, ThemeModeProto.UNRECOGNIZED -> ThemeMode.SYSTEM
-            }
+private fun ThemeModeProto.asExternalModel(): ThemeMode =
+    when (this) {
+        ThemeModeProto.THEME_MODE_LIGHT -> ThemeMode.LIGHT
+        ThemeModeProto.THEME_MODE_DARK -> ThemeMode.DARK
+        ThemeModeProto.THEME_MODE_SYSTEM, ThemeModeProto.UNRECOGNIZED -> ThemeMode.SYSTEM
+    }
 
-        private fun ThemeMode.asProto(): ThemeModeProto =
-            when (this) {
-                ThemeMode.SYSTEM -> ThemeModeProto.THEME_MODE_SYSTEM
-                ThemeMode.LIGHT -> ThemeModeProto.THEME_MODE_LIGHT
-                ThemeMode.DARK -> ThemeModeProto.THEME_MODE_DARK
-            }
+private fun ThemeMode.asProto(): ThemeModeProto =
+    when (this) {
+        ThemeMode.SYSTEM -> ThemeModeProto.THEME_MODE_SYSTEM
+        ThemeMode.LIGHT -> ThemeModeProto.THEME_MODE_LIGHT
+        ThemeMode.DARK -> ThemeModeProto.THEME_MODE_DARK
+    }
+
+private fun AppLanguageProto.asExternalModel(): AppLanguage =
+    when (this) {
+        AppLanguageProto.APP_LANGUAGE_ENGLISH -> AppLanguage.ENGLISH
+        AppLanguageProto.APP_LANGUAGE_TAJIK, AppLanguageProto.UNRECOGNIZED -> AppLanguage.TAJIK
+    }
+
+private fun AppLanguage.asProto(): AppLanguageProto =
+    when (this) {
+        AppLanguage.TAJIK -> AppLanguageProto.APP_LANGUAGE_TAJIK
+        AppLanguage.ENGLISH -> AppLanguageProto.APP_LANGUAGE_ENGLISH
     }

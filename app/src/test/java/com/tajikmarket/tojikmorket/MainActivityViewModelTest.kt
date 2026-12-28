@@ -1,14 +1,17 @@
 package com.tajikmarket.tojikmorket
 
 import app.cash.turbine.test
+import com.tajikmarket.tojikmorket.core.model.AppLanguage
 import com.tajikmarket.tojikmorket.core.model.ThemeMode
 import com.tajikmarket.tojikmorket.core.model.UserSession
 import com.tajikmarket.tojikmorket.core.testing.FakeAuthRepository
+import com.tajikmarket.tojikmorket.core.testing.FakeLanguageRepository
 import com.tajikmarket.tojikmorket.core.testing.FakeThemeRepository
 import com.tajikmarket.tojikmorket.core.testing.TestDispatcherRule
 import com.tajikmarket.tojikmorket.core.testing.TestFixtures
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -18,11 +21,12 @@ class MainActivityViewModelTest {
     val dispatcherRule = TestDispatcherRule()
 
     @Test
-    fun emitsUnauthenticatedStateAndThemeMode() =
+    fun emitsUnauthenticatedStateThemeModeDefaultLanguageAndSplash() =
         runTest {
             val authRepo = FakeAuthRepository()
             val themeRepo = FakeThemeRepository(ThemeMode.LIGHT)
-            val viewModel = MainActivityViewModel(authRepo, themeRepo)
+            val languageRepo = FakeLanguageRepository()
+            val viewModel = MainActivityViewModel(authRepo, themeRepo, languageRepo)
 
             viewModel.uiState.test {
                 val state = expectMostRecentItem()
@@ -30,11 +34,22 @@ class MainActivityViewModelTest {
                 state as MainActivityUiState.Success
                 assertEquals(false, state.isAuthenticated)
                 assertEquals(ThemeMode.LIGHT, state.themeMode)
+                assertEquals(AppLanguage.TAJIK, state.appLanguage)
+                assertTrue(state.showSplash)
                 assertEquals(0, authRepo.refreshProfileCallCount)
 
                 themeRepo.setThemeMode(ThemeMode.DARK)
-                val updated = awaitItem() as MainActivityUiState.Success
-                assertEquals(ThemeMode.DARK, updated.themeMode)
+                val updatedTheme = awaitItem() as MainActivityUiState.Success
+                assertEquals(ThemeMode.DARK, updatedTheme.themeMode)
+
+                viewModel.onLanguageSelected(AppLanguage.ENGLISH)
+                val updatedLanguage = awaitItem() as MainActivityUiState.Success
+                assertEquals(AppLanguage.ENGLISH, updatedLanguage.appLanguage)
+                assertEquals(AppLanguage.ENGLISH, languageRepo.currentLanguage)
+
+                viewModel.onSplashFinished()
+                val afterSplash = awaitItem() as MainActivityUiState.Success
+                assertFalse(afterSplash.showSplash)
                 cancelAndIgnoreRemainingEvents()
             }
         }
@@ -54,7 +69,8 @@ class MainActivityViewModelTest {
                         ),
                 )
             val themeRepo = FakeThemeRepository(ThemeMode.DARK)
-            val viewModel = MainActivityViewModel(authRepo, themeRepo)
+            val languageRepo = FakeLanguageRepository()
+            val viewModel = MainActivityViewModel(authRepo, themeRepo, languageRepo)
 
             viewModel.uiState.test {
                 val state = expectMostRecentItem() as MainActivityUiState.Success

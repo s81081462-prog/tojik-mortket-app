@@ -2,6 +2,7 @@ package com.tajikmarket.tojikmorket.core.network.auth
 
 import com.tajikmarket.tojikmorket.core.datastore.SessionPreferencesDataSource
 import com.tajikmarket.tojikmorket.core.model.AppError
+import com.tajikmarket.tojikmorket.core.model.AppLanguage
 import com.tajikmarket.tojikmorket.core.model.AppResult
 import com.tajikmarket.tojikmorket.core.model.AuthTokens
 import com.tajikmarket.tojikmorket.core.model.KeeperProfile
@@ -163,9 +164,11 @@ private class InMemorySessionStore(
             ),
         )
     private val theme = MutableStateFlow(ThemeMode.SYSTEM)
+    private val language = MutableStateFlow(AppLanguage.TAJIK)
 
     override val userSessionFlow: Flow<UserSession> = session
     override val themeModeFlow: Flow<ThemeMode> = theme
+    override val appLanguageFlow: Flow<AppLanguage> = language
 
     override suspend fun getAccessToken(): String? = accessToken
 
@@ -188,6 +191,10 @@ private class InMemorySessionStore(
 
     override suspend fun setThemeMode(themeMode: ThemeMode) {
         theme.value = themeMode
+    }
+
+    override suspend fun setAppLanguage(language: AppLanguage) {
+        this.language.value = language
     }
 
     override suspend fun clearAuthSession() {

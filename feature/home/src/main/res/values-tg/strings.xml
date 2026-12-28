@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_title">Tojik morket</string>
+    <string name="home_tab_active">Фаъол</string>
+    <string name="home_tab_handed_over">Супоридашуда</string>
+    <string name="home_profile_desc">Профили нигаҳдоранда</string>
+    <string name="home_theme_to_light_desc">Гузаштан ба реҷаи рӯшан</string>
+    <string name="home_theme_to_dark_desc">Гузаштан ба реҷаи торик</string>
+    <string name="home_add_item">Илова кардани мол</string>
+    <string name="home_empty_active_title">Молҳои фаъол нестанд</string>
+    <string name="home_empty_active_desc">Барои сабти моли қабулшуда тугмаи Илова карданро пахш кунед.</string>
+    <string name="home_empty_handed_over_title">Молҳои супоридашуда нестанд</string>
+    <string name="home_empty_handed_over_desc">Молҳои супоридашуда ва маблағи ҷамъоваришуда дар ин ҷо нишон дода мешаванд.</string>
+    <string name="home_profile_sheet_title">Профили нигаҳдоранда</string>
+    <string name="home_profile_shop_label">Мағоза</string>
+    <string name="home_profile_phone_label">Телефон</string>
+    <string name="home_profile_address_label">Суроға</string>
+    <string name="home_profile_daily_rate_label">Нархи нигаҳдории рӯзона</string>
+    <string name="home_profile_daily_rate_value">%1$s / рӯз</string>
+    <string name="home_profile_language_label">Забон</string>
+    <string name="home_profile_language_tajik">Тоҷикӣ</string>
+    <string name="home_profile_language_english">English</string>
+    <string name="home_profile_logout">Баромадан</string>
+    <string name="home_snackbar_delivered">Моли %1$s ба харидор супорида шуд</string>
+    <string name="home_snackbar_item_added">Моли %1$s илова шуд — СМС ба фурӯшанда фиристода шуд</string>
+    <string name="home_snackbar_otp_resent">Коди гирифтан дубора ба харидор фиристода шуд</string>
+</resources>

@@ -9,6 +9,11 @@ enum ThemeModeProto {
   THEME_MODE_DARK = 2;
 }
 
+enum AppLanguageProto {
+  APP_LANGUAGE_TAJIK = 0;
+  APP_LANGUAGE_ENGLISH = 1;
+}
+
 message UserSessionPreferences {
   bytes encrypted_access_token = 1;
   bytes encrypted_refresh_token = 2;
@@ -23,4 +28,5 @@ message UserSessionPreferences {
   double cached_daily_storage_fee = 11;
   string cached_currency = 12;
   bool has_cached_daily_rate = 13;
+  AppLanguageProto app_language = 14;
 }

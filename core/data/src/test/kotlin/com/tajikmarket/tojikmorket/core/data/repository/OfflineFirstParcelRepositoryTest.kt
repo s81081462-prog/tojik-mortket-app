@@ -5,6 +5,7 @@ import com.tajikmarket.tojikmorket.core.database.dao.ParcelDao
 import com.tajikmarket.tojikmorket.core.database.entity.ParcelEntity
 import com.tajikmarket.tojikmorket.core.datastore.SessionPreferencesDataSource
 import com.tajikmarket.tojikmorket.core.model.AppError
+import com.tajikmarket.tojikmorket.core.model.AppLanguage
 import com.tajikmarket.tojikmorket.core.model.AppResult
 import com.tajikmarket.tojikmorket.core.model.KeeperProfile
 import com.tajikmarket.tojikmorket.core.model.ParcelStatus
@@ -251,6 +252,7 @@ private class FakeSessionStore : SessionPreferencesDataSource {
             ),
         )
     private val theme = MutableStateFlow(ThemeMode.SYSTEM)
+    private val language = MutableStateFlow(AppLanguage.TAJIK)
     var accessToken: String? = null
     var refreshToken: String? = null
     var savedProfile: KeeperProfile? = null
@@ -259,6 +261,7 @@ private class FakeSessionStore : SessionPreferencesDataSource {
 
     override val userSessionFlow: Flow<UserSession> = session
     override val themeModeFlow: Flow<ThemeMode> = theme
+    override val appLanguageFlow: Flow<AppLanguage> = language
 
     override suspend fun getAccessToken(): String? = accessToken
 
@@ -286,6 +289,10 @@ private class FakeSessionStore : SessionPreferencesDataSource {
 
     override suspend fun setThemeMode(themeMode: ThemeMode) {
         theme.value = themeMode
+    }
+
+    override suspend fun setAppLanguage(language: AppLanguage) {
+        this.language.value = language
     }
 
     override suspend fun clearAuthSession() {

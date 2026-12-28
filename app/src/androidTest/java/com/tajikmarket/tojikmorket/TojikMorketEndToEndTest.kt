@@ -32,23 +32,34 @@ class TojikMorketEndToEndTest {
     }
 
     @Test
-    fun loginExpandDeliverAndOpenAddItemValidation() {
+    fun splashLanguageSwitchLoginExpandDeliverAndOpenAddItemValidation() {
+        // 0. Splash Screen defaults to Tajik; verify switching to English and back to Tajik
+        composeRule.waitUntil(UI_TIMEOUT_MS) {
+            composeRule.onAllNodesWithText("Давом додан").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithContentDescription("Иваз кардани забон").performClick()
+        composeRule.onNodeWithText("English").performClick()
+        composeRule.onNodeWithText("Continue").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Change language").performClick()
+        composeRule.onNodeWithText("Тоҷикӣ").performClick()
+        composeRule.onNodeWithText("Давом додан").performClick()
+
         // 1. Unauthenticated launch -> Login -> Home
         composeRule.waitUntil(UI_TIMEOUT_MS) {
-            composeRule.onAllNodesWithText("Sign in").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("Ворид шудан").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText("Phone number").performTextInput("900000001")
-        composeRule.onNodeWithText("Password").performTextInput("demo123")
-        composeRule.onNodeWithText("Sign in").performClick()
+        composeRule.onNodeWithText("Рақами телефон").performTextInput("900000001")
+        composeRule.onNodeWithText("Рамз").performTextInput("demo123")
+        composeRule.onNodeWithText("Ворид шудан").performClick()
 
         composeRule.waitUntil(UI_TIMEOUT_MS) {
-            composeRule.onAllNodesWithText("Active").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("Фаъол").fetchSemanticsNodes().isNotEmpty()
         }
 
         // 2. Toggle theme
-        composeRule.onNodeWithContentDescription("Switch to dark theme").performClick()
+        composeRule.onNodeWithContentDescription("Гузаштан ба реҷаи торик").performClick()
         composeRule.waitUntil(UI_TIMEOUT_MS) {
-            composeRule.onAllNodesWithText("Active").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("Фаъол").fetchSemanticsNodes().isNotEmpty()
         }
 
         // 3. Expand active card and verify details + Delivered button
@@ -57,22 +68,22 @@ class TojikMorketEndToEndTest {
         }
         composeRule.onNodeWithText("PK-74291038").performClick()
         composeRule.onNodeWithText("Farrukh Rahimov").assertIsDisplayed()
-        composeRule.onNodeWithText("Delivered").assertIsDisplayed()
+        composeRule.onNodeWithText("Супорида шуд").assertIsDisplayed()
 
         // 4. Deliver with demo pickup code "1234"
-        composeRule.onNodeWithText("Delivered").performClick()
-        composeRule.onNodeWithText("Confirm handover").assertIsDisplayed()
-        composeRule.onNodeWithText("4-digit pickup code").performTextInput("1234")
-        composeRule.onNodeWithText("Confirm delivery").performClick()
+        composeRule.onNodeWithText("Супорида шуд").performClick()
+        composeRule.onNodeWithText("Тасдиқи супоридан").assertIsDisplayed()
+        composeRule.onNodeWithText("Коди 4-рақамаи гирифтан").performTextInput("1234")
+        composeRule.onNodeWithText("Тасдиқ кардан").performClick()
         composeRule.waitUntil(UI_TIMEOUT_MS) {
-            composeRule.onAllNodesWithText("Confirm handover").fetchSemanticsNodes().isEmpty()
+            composeRule.onAllNodesWithText("Тасдиқи супоридан").fetchSemanticsNodes().isEmpty()
         }
-        composeRule.onNodeWithText("Handed Over").performClick()
+        composeRule.onNodeWithText("Супоридашуда").performClick()
         composeRule.onNodeWithText("PK-74291038").assertIsDisplayed()
 
         // 5. Open Add Item screen via FAB and validate required fields
-        composeRule.onNodeWithContentDescription("Add item").performClick()
-        composeRule.onNode(hasText("Add item") and hasClickAction()).performScrollTo().performClick()
-        composeRule.onNodeWithText("Add a photo of the item").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Илова кардани мол").performClick()
+        composeRule.onNode(hasText("Илова кардани мол") and hasClickAction()).performScrollTo().performClick()
+        composeRule.onNodeWithText("Сурати молро илова кунед").assertIsDisplayed()
     }
 }
