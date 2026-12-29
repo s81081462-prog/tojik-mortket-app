@@ -7,11 +7,19 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
+val prodDebugApiBaseUrl =
+    providers
+        .gradleProperty("TOJIK_DEBUG_API_BASE_URL")
+        .orElse("http://10.0.2.2:8080/")
+        .get()
+        .let { if (it.endsWith("/")) it else "$it/" }
+
 val prodApiBaseUrl =
     providers
         .gradleProperty("TOJIK_PROD_API_BASE_URL")
         .orElse("https://api.tojikmorket.tj/")
         .get()
+        .let { if (it.endsWith("/")) it else "$it/" }
 
 android {
     namespace = "com.tajikmarket.tojikmorket.core.network"
@@ -34,7 +42,7 @@ androidComponents {
 
         val baseUrl =
             when {
-                isProdDebug -> "http://10.0.2.2:8080/"
+                isProdDebug -> prodDebugApiBaseUrl
                 isProdRelease -> prodApiBaseUrl
                 else -> "https://demo.local/"
             }
@@ -46,7 +54,11 @@ androidComponents {
         )
         variant.buildConfigFields?.put(
             "REWRITE_LOCALHOST_IMAGES",
-            BuildConfigField("Boolean", rewriteLocalhost.toString(), "Rewrite localhost image URLs on emulator"),
+            BuildConfigField(
+                "Boolean",
+                rewriteLocalhost.toString(),
+                "Rewrite localhost image URLs to configured debug API host",
+            ),
         )
     }
 }

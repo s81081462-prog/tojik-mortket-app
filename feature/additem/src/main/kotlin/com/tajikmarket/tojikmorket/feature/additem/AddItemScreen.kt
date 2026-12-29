@@ -1,3 +1,5 @@
+@file:Suppress("TooManyFunctions")
+
 package com.tajikmarket.tojikmorket.feature.additem
 
 import android.Manifest
@@ -7,6 +9,13 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,6 +29,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -28,6 +38,7 @@ import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -45,6 +56,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -58,6 +71,8 @@ import androidx.core.content.FileProvider
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.request.crossfade
 import com.tajikmarket.tojikmorket.core.designsystem.component.TojikPrimaryButton
 import com.tajikmarket.tojikmorket.core.designsystem.component.TojikTextField
 import com.tajikmarket.tojikmorket.core.designsystem.component.TojikTopAppBar
@@ -117,8 +132,9 @@ fun AddItemRoute(
             galleryLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
         },
         onRemovePhotoClick = { viewModel.onPhotoSelected(null) },
-        onSellerNameChanged = viewModel::onSellerNameChanged,
-        onSellerPhoneChanged = viewModel::onSellerPhoneChanged,
+        onTitleChanged = viewModel::onTitleChanged,
+        onSenderNameChanged = viewModel::onSenderNameChanged,
+        onSenderPhoneChanged = viewModel::onSenderPhoneChanged,
         onReceiverNameChanged = viewModel::onReceiverNameChanged,
         onReceiverPhoneChanged = viewModel::onReceiverPhoneChanged,
         onNotesChanged = viewModel::onNotesChanged,
@@ -135,8 +151,9 @@ internal fun AddItemScreen(
     onTakePhotoClick: () -> Unit,
     onGalleryClick: () -> Unit,
     onRemovePhotoClick: () -> Unit,
-    onSellerNameChanged: (String) -> Unit,
-    onSellerPhoneChanged: (String) -> Unit,
+    onTitleChanged: (String) -> Unit,
+    onSenderNameChanged: (String) -> Unit,
+    onSenderPhoneChanged: (String) -> Unit,
     onReceiverNameChanged: (String) -> Unit,
     onReceiverPhoneChanged: (String) -> Unit,
     onNotesChanged: (String) -> Unit,
@@ -179,15 +196,14 @@ internal fun AddItemScreen(
             )
             PartyDetailsSection(
                 uiState = uiState,
-                onSellerNameChanged = onSellerNameChanged,
-                onSellerPhoneChanged = onSellerPhoneChanged,
+                onTitleChanged = onTitleChanged,
+                onSenderNameChanged = onSenderNameChanged,
+                onSenderPhoneChanged = onSenderPhoneChanged,
                 onReceiverNameChanged = onReceiverNameChanged,
                 onReceiverPhoneChanged = onReceiverPhoneChanged,
                 onNotesChanged = onNotesChanged,
             )
-            uiState.submitErrorMessage?.let { errorMsg ->
-                SubmitErrorBanner(message = errorMsg)
-            }
+            AnimatedSubmitErrorBanner(errorMessage = uiState.submitErrorMessage)
             Spacer(modifier = Modifier.height(4.dp))
             TojikPrimaryButton(
                 text = stringResource(R.string.additem_submit),
@@ -199,6 +215,7 @@ internal fun AddItemScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun PhotoPickerSection(
     photoUri: String?,
@@ -214,7 +231,15 @@ private fun PhotoPickerSection(
             style = MaterialTheme.typography.titleMedium,
         )
         PhotoPreviewBox(photoUri = photoUri)
-        if (photoError) {
+        AnimatedVisibility(
+            visible = photoError,
+            enter =
+                expandVertically(animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec()) +
+                    fadeIn(animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec()),
+            exit =
+                shrinkVertically(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec()) +
+                    fadeOut(animationSpec = MaterialTheme.motionScheme.fastEffectsSpec()),
+        ) {
             Text(
                 text = stringResource(R.string.additem_error_photo_required),
                 style = MaterialTheme.typography.bodyMedium,
@@ -231,8 +256,11 @@ private fun PhotoPickerSection(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun PhotoPreviewBox(photoUri: String?) {
+    val defaultEffects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    val fastEffects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
     Box(
         modifier =
             Modifier
@@ -242,33 +270,50 @@ private fun PhotoPreviewBox(photoUri: String?) {
                 .background(MaterialTheme.colorScheme.surfaceContainerHighest),
         contentAlignment = Alignment.Center,
     ) {
-        if (!photoUri.isNullOrBlank()) {
-            AsyncImage(
-                model = photoUri,
-                contentDescription = stringResource(R.string.additem_photo_preview_desc),
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
-        } else {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.padding(16.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.CameraAlt,
-                    contentDescription = null,
-                    modifier = Modifier.size(36.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        AnimatedContent(
+            targetState = photoUri?.takeIf { it.isNotBlank() },
+            transitionSpec = { fadeIn(defaultEffects) togetherWith fadeOut(fastEffects) },
+            label = "photo_preview",
+        ) { uri ->
+            if (uri != null) {
+                val context = LocalContext.current
+                AsyncImage(
+                    model =
+                        ImageRequest
+                            .Builder(context)
+                            .data(uri)
+                            .crossfade(true)
+                            .build(),
+                    contentDescription = stringResource(R.string.additem_photo_preview_desc),
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
                 )
-                Text(
-                    text = stringResource(R.string.additem_photo_placeholder),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                )
+            } else {
+                PhotoPlaceholder()
             }
         }
+    }
+}
+
+@Composable
+private fun PhotoPlaceholder() {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.padding(16.dp),
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.CameraAlt,
+            contentDescription = null,
+            modifier = Modifier.size(36.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            text = stringResource(R.string.additem_photo_placeholder),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 
@@ -322,57 +367,140 @@ private fun PhotoPickerButtons(
 @Composable
 private fun PartyDetailsSection(
     uiState: AddItemUiState,
-    onSellerNameChanged: (String) -> Unit,
-    onSellerPhoneChanged: (String) -> Unit,
+    onTitleChanged: (String) -> Unit,
+    onSenderNameChanged: (String) -> Unit,
+    onSenderPhoneChanged: (String) -> Unit,
     onReceiverNameChanged: (String) -> Unit,
     onReceiverPhoneChanged: (String) -> Unit,
     onNotesChanged: (String) -> Unit,
 ) {
     val enabled = !uiState.isSubmitting
-    Text(text = stringResource(R.string.additem_seller_section), style = MaterialTheme.typography.titleMedium)
+    val senderNameFocus = remember { FocusRequester() }
+    val senderPhoneFocus = remember { FocusRequester() }
+    val receiverNameFocus = remember { FocusRequester() }
+    val receiverPhoneFocus = remember { FocusRequester() }
+    val notesFocus = remember { FocusRequester() }
+
     TojikTextField(
-        value = uiState.sellerName,
-        onValueChange = onSellerNameChanged,
-        label = stringResource(R.string.additem_seller_name_label),
+        value = uiState.title,
+        onValueChange = onTitleChanged,
+        label = stringResource(R.string.additem_title_label),
+        placeholder = stringResource(R.string.additem_title_placeholder),
         enabled = enabled,
-        isError = uiState.sellerNameError != null,
-        supportingText = fieldErrorText(uiState.sellerNameError),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+        keyboardActions = KeyboardActions(onNext = { senderNameFocus.requestFocus() }),
+    )
+    SenderFields(
+        senderName = uiState.senderName,
+        senderNameError = uiState.senderNameError,
+        senderPhone = uiState.senderPhone,
+        senderPhoneError = uiState.senderPhoneError,
+        enabled = enabled,
+        senderNameFocus = senderNameFocus,
+        senderPhoneFocus = senderPhoneFocus,
+        onSenderNameChanged = onSenderNameChanged,
+        onSenderPhoneChanged = onSenderPhoneChanged,
+        onSenderPhoneNext = { receiverNameFocus.requestFocus() },
+    )
+    ReceiverFields(
+        receiverName = uiState.receiverName,
+        receiverNameError = uiState.receiverNameError,
+        receiverPhone = uiState.receiverPhone,
+        receiverPhoneError = uiState.receiverPhoneError,
+        notes = uiState.notes,
+        enabled = enabled,
+        receiverNameFocus = receiverNameFocus,
+        receiverPhoneFocus = receiverPhoneFocus,
+        notesFocus = notesFocus,
+        onReceiverNameChanged = onReceiverNameChanged,
+        onReceiverPhoneChanged = onReceiverPhoneChanged,
+        onNotesChanged = onNotesChanged,
+    )
+}
+
+@Composable
+private fun SenderFields(
+    senderName: String,
+    senderNameError: AddItemFieldError?,
+    senderPhone: String,
+    senderPhoneError: AddItemFieldError?,
+    enabled: Boolean,
+    senderNameFocus: FocusRequester,
+    senderPhoneFocus: FocusRequester,
+    onSenderNameChanged: (String) -> Unit,
+    onSenderPhoneChanged: (String) -> Unit,
+    onSenderPhoneNext: () -> Unit,
+) {
+    Text(text = stringResource(R.string.additem_sender_section), style = MaterialTheme.typography.titleMedium)
+    TojikTextField(
+        value = senderName,
+        onValueChange = onSenderNameChanged,
+        label = stringResource(R.string.additem_sender_name_label),
+        modifier = Modifier.focusRequester(senderNameFocus),
+        enabled = enabled,
+        isError = senderNameError != null,
+        supportingText = fieldErrorText(senderNameError),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+        keyboardActions = KeyboardActions(onNext = { senderPhoneFocus.requestFocus() }),
     )
     TojikTextField(
-        value = uiState.sellerPhone,
-        onValueChange = onSellerPhoneChanged,
-        label = stringResource(R.string.additem_seller_phone_label),
+        value = senderPhone,
+        onValueChange = onSenderPhoneChanged,
+        label = stringResource(R.string.additem_sender_phone_label),
+        modifier = Modifier.focusRequester(senderPhoneFocus),
         placeholder = stringResource(R.string.additem_phone_placeholder),
         enabled = enabled,
-        isError = uiState.sellerPhoneError != null,
-        supportingText = fieldErrorText(uiState.sellerPhoneError),
+        isError = senderPhoneError != null,
+        supportingText = fieldErrorText(senderPhoneError),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Next),
+        keyboardActions = KeyboardActions(onNext = { onSenderPhoneNext() }),
     )
-    Text(text = stringResource(R.string.additem_buyer_section), style = MaterialTheme.typography.titleMedium)
+}
+
+@Composable
+private fun ReceiverFields(
+    receiverName: String,
+    receiverNameError: AddItemFieldError?,
+    receiverPhone: String,
+    receiverPhoneError: AddItemFieldError?,
+    notes: String,
+    enabled: Boolean,
+    receiverNameFocus: FocusRequester,
+    receiverPhoneFocus: FocusRequester,
+    notesFocus: FocusRequester,
+    onReceiverNameChanged: (String) -> Unit,
+    onReceiverPhoneChanged: (String) -> Unit,
+    onNotesChanged: (String) -> Unit,
+) {
+    Text(text = stringResource(R.string.additem_receiver_section), style = MaterialTheme.typography.titleMedium)
     TojikTextField(
-        value = uiState.receiverName,
+        value = receiverName,
         onValueChange = onReceiverNameChanged,
-        label = stringResource(R.string.additem_buyer_name_label),
+        label = stringResource(R.string.additem_receiver_name_label),
+        modifier = Modifier.focusRequester(receiverNameFocus),
         enabled = enabled,
-        isError = uiState.receiverNameError != null,
-        supportingText = fieldErrorText(uiState.receiverNameError),
+        isError = receiverNameError != null,
+        supportingText = fieldErrorText(receiverNameError),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+        keyboardActions = KeyboardActions(onNext = { receiverPhoneFocus.requestFocus() }),
     )
     TojikTextField(
-        value = uiState.receiverPhone,
+        value = receiverPhone,
         onValueChange = onReceiverPhoneChanged,
-        label = stringResource(R.string.additem_buyer_phone_label),
+        label = stringResource(R.string.additem_receiver_phone_label),
+        modifier = Modifier.focusRequester(receiverPhoneFocus),
         placeholder = stringResource(R.string.additem_phone_placeholder),
         enabled = enabled,
-        isError = uiState.receiverPhoneError != null,
-        supportingText = fieldErrorText(uiState.receiverPhoneError),
+        isError = receiverPhoneError != null,
+        supportingText = fieldErrorText(receiverPhoneError),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Next),
+        keyboardActions = KeyboardActions(onNext = { notesFocus.requestFocus() }),
     )
     TojikTextField(
-        value = uiState.notes,
+        value = notes,
         onValueChange = onNotesChanged,
         label = stringResource(R.string.additem_notes_label),
+        modifier = Modifier.focusRequester(notesFocus),
         enabled = enabled,
         singleLine = false,
         maxLines = 3,
@@ -386,6 +514,27 @@ private fun fieldErrorText(error: AddItemFieldError?): String? =
         AddItemFieldError.INVALID_PHONE -> stringResource(R.string.additem_error_phone_invalid)
         null -> null
     }
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun AnimatedSubmitErrorBanner(errorMessage: String?) {
+    var displayedMessage by remember { mutableStateOf("") }
+    if (errorMessage != null) {
+        displayedMessage = errorMessage
+    }
+
+    AnimatedVisibility(
+        visible = errorMessage != null,
+        enter =
+            expandVertically(animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec()) +
+                fadeIn(animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec()),
+        exit =
+            shrinkVertically(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec()) +
+                fadeOut(animationSpec = MaterialTheme.motionScheme.fastEffectsSpec()),
+    ) {
+        SubmitErrorBanner(message = displayedMessage)
+    }
+}
 
 @Composable
 private fun SubmitErrorBanner(message: String) {
@@ -409,13 +558,14 @@ private fun SubmitErrorBanner(message: String) {
 private fun AddItemScreenPreview() {
     TojikMorketTheme {
         AddItemScreen(
-            uiState = AddItemUiState(sellerName = "Farrukh Rahimov"),
+            uiState = AddItemUiState(title = "iPhone 15 Pro", senderName = "Farrukh Rahimov"),
             onNavigateBack = {},
             onTakePhotoClick = {},
             onGalleryClick = {},
             onRemovePhotoClick = {},
-            onSellerNameChanged = {},
-            onSellerPhoneChanged = {},
+            onTitleChanged = {},
+            onSenderNameChanged = {},
+            onSenderPhoneChanged = {},
             onReceiverNameChanged = {},
             onReceiverPhoneChanged = {},
             onNotesChanged = {},

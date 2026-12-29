@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.test.espresso.Espresso
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.Before
@@ -32,22 +33,21 @@ class TojikMorketEndToEndTest {
     }
 
     @Test
-    fun splashLanguageSwitchLoginExpandDeliverAndOpenAddItemValidation() {
-        // 0. Splash Screen defaults to Tajik; verify switching to English and back to Tajik
-        composeRule.waitUntil(UI_TIMEOUT_MS) {
-            composeRule.onAllNodesWithText("Давом додан").fetchSemanticsNodes().isNotEmpty()
-        }
-        composeRule.onNodeWithContentDescription("Иваз кардани забон").performClick()
-        composeRule.onNodeWithText("English").performClick()
-        composeRule.onNodeWithText("Continue").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("Change language").performClick()
-        composeRule.onNodeWithText("Тоҷикӣ").performClick()
-        composeRule.onNodeWithText("Давом додан").performClick()
-
-        // 1. Unauthenticated launch -> Login -> Home
+    fun loginLanguageSwitchSettingsSheetExpandDeliverAndOpenAddItemValidation() {
+        // 0. Wait for Splash Screen to auto-advance to Login (defaults to Tajik)
         composeRule.waitUntil(UI_TIMEOUT_MS) {
             composeRule.onAllNodesWithText("Ворид шудан").fetchSemanticsNodes().isNotEmpty()
         }
+
+        // 1. Switch language on Login screen (Tajik -> English -> Tajik)
+        composeRule.onNodeWithContentDescription("Иваз кардани забон").performClick()
+        composeRule.onNodeWithText("English").performClick()
+        composeRule.onNodeWithText("Sign in").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Change language").performClick()
+        composeRule.onNodeWithText("Тоҷикӣ").performClick()
+        composeRule.onNodeWithText("Ворид шудан").assertIsDisplayed()
+
+        // 2. Log in -> Home
         composeRule.onNodeWithText("Рақами телефон").performTextInput("900000001")
         composeRule.onNodeWithText("Рамз").performTextInput("demo123")
         composeRule.onNodeWithText("Ворид шудан").performClick()
@@ -56,13 +56,16 @@ class TojikMorketEndToEndTest {
             composeRule.onAllNodesWithText("Фаъол").fetchSemanticsNodes().isNotEmpty()
         }
 
-        // 2. Toggle theme
-        composeRule.onNodeWithContentDescription("Гузаштан ба реҷаи торик").performClick()
+        // 3. Open Settings sheet, verify app version, switch theme to dark, and dismiss
+        composeRule.onNodeWithContentDescription("Танзимот").performClick()
+        composeRule.onNode(hasText("Версияи ", substring = true)).assertIsDisplayed()
+        composeRule.onNodeWithText("Торик").performClick()
+        Espresso.pressBack()
         composeRule.waitUntil(UI_TIMEOUT_MS) {
             composeRule.onAllNodesWithText("Фаъол").fetchSemanticsNodes().isNotEmpty()
         }
 
-        // 3. Expand active card and verify details + Delivered button
+        // 4. Expand active card and verify details + Delivered button
         composeRule.waitUntil(UI_TIMEOUT_MS) {
             composeRule.onAllNodesWithText("PK-74291038").fetchSemanticsNodes().isNotEmpty()
         }
@@ -70,7 +73,7 @@ class TojikMorketEndToEndTest {
         composeRule.onNodeWithText("Farrukh Rahimov").assertIsDisplayed()
         composeRule.onNodeWithText("Супорида шуд").assertIsDisplayed()
 
-        // 4. Deliver with demo pickup code "1234"
+        // 5. Deliver with demo pickup code "1234"
         composeRule.onNodeWithText("Супорида шуд").performClick()
         composeRule.onNodeWithText("Тасдиқи супоридан").assertIsDisplayed()
         composeRule.onNodeWithText("Коди 4-рақамаи гирифтан").performTextInput("1234")
@@ -81,7 +84,7 @@ class TojikMorketEndToEndTest {
         composeRule.onNodeWithText("Супоридашуда").performClick()
         composeRule.onNodeWithText("PK-74291038").assertIsDisplayed()
 
-        // 5. Open Add Item screen via FAB and validate required fields
+        // 6. Open Add Item screen via FAB and validate required fields
         composeRule.onNodeWithContentDescription("Илова кардани мол").performClick()
         composeRule.onNode(hasText("Илова кардани мол") and hasClickAction()).performScrollTo().performClick()
         composeRule.onNodeWithText("Сурати молро илова кунед").assertIsDisplayed()

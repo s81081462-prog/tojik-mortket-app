@@ -42,7 +42,7 @@ class MainActivityViewModelTest {
                 val updatedTheme = awaitItem() as MainActivityUiState.Success
                 assertEquals(ThemeMode.DARK, updatedTheme.themeMode)
 
-                viewModel.onLanguageSelected(AppLanguage.ENGLISH)
+                languageRepo.setAppLanguage(AppLanguage.ENGLISH)
                 val updatedLanguage = awaitItem() as MainActivityUiState.Success
                 assertEquals(AppLanguage.ENGLISH, updatedLanguage.appLanguage)
                 assertEquals(AppLanguage.ENGLISH, languageRepo.currentLanguage)

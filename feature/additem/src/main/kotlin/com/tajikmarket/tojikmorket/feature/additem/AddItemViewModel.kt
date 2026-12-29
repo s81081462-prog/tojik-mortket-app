@@ -18,6 +18,7 @@ import java.io.File
 import javax.inject.Inject
 
 private const val STOP_TIMEOUT_MS = 5_000L
+private const val MAX_TITLE_LENGTH = 200
 
 @Suppress("TooManyFunctions")
 @HiltViewModel
@@ -50,22 +51,32 @@ class AddItemViewModel
             }
         }
 
-        fun onSellerNameChanged(value: String) {
+        fun onTitleChanged(value: String) {
             _uiState.update {
                 it.copy(
-                    sellerName = value,
-                    sellerNameError = null,
+                    title = value.take(MAX_TITLE_LENGTH),
                     submitErrorMessage = null,
                     activeIdempotencyKey = null,
                 )
             }
         }
 
-        fun onSellerPhoneChanged(value: String) {
+        fun onSenderNameChanged(value: String) {
             _uiState.update {
                 it.copy(
-                    sellerPhone = value,
-                    sellerPhoneError = null,
+                    senderName = value,
+                    senderNameError = null,
+                    submitErrorMessage = null,
+                    activeIdempotencyKey = null,
+                )
+            }
+        }
+
+        fun onSenderPhoneChanged(value: String) {
+            _uiState.update {
+                it.copy(
+                    senderPhone = value,
+                    senderPhoneError = null,
                     submitErrorMessage = null,
                     activeIdempotencyKey = null,
                 )
@@ -134,26 +145,26 @@ class AddItemViewModel
 
         private fun validate(state: AddItemUiState): ValidatedParcelInput? {
             val photoMissing = state.photoUri.isNullOrBlank()
-            val sellerNameErr = if (state.sellerName.isBlank()) AddItemFieldError.REQUIRED else null
+            val senderNameErr = if (state.senderName.isBlank()) AddItemFieldError.REQUIRED else null
             val receiverNameErr = if (state.receiverName.isBlank()) AddItemFieldError.REQUIRED else null
-            val sellerPhoneNorm = TajikistanPhoneValidator.normalizeE164(state.sellerPhone)
+            val senderPhoneNorm = TajikistanPhoneValidator.normalizeE164(state.senderPhone)
             val receiverPhoneNorm = TajikistanPhoneValidator.normalizeE164(state.receiverPhone)
-            val sellerPhoneErr = validatePhone(state.sellerPhone, sellerPhoneNorm)
+            val senderPhoneErr = validatePhone(state.senderPhone, senderPhoneNorm)
             val receiverPhoneErr = validatePhone(state.receiverPhone, receiverPhoneNorm)
 
             val hasErrors =
                 photoMissing ||
-                    sellerNameErr != null ||
+                    senderNameErr != null ||
                     receiverNameErr != null ||
-                    sellerPhoneErr != null ||
+                    senderPhoneErr != null ||
                     receiverPhoneErr != null
 
             return if (hasErrors) {
                 _uiState.update {
                     it.copy(
                         photoError = photoMissing,
-                        sellerNameError = sellerNameErr,
-                        sellerPhoneError = sellerPhoneErr,
+                        senderNameError = senderNameErr,
+                        senderPhoneError = senderPhoneErr,
                         receiverNameError = receiverNameErr,
                         receiverPhoneError = receiverPhoneErr,
                     )
@@ -162,8 +173,9 @@ class AddItemViewModel
             } else {
                 ValidatedParcelInput(
                     photoUri = state.photoUri.orEmpty(),
-                    sellerName = state.sellerName.trim(),
-                    sellerPhone = sellerPhoneNorm.orEmpty(),
+                    title = state.title.trim().ifBlank { null },
+                    senderName = state.senderName.trim(),
+                    senderPhone = senderPhoneNorm.orEmpty(),
                     receiverName = state.receiverName.trim(),
                     receiverPhone = receiverPhoneNorm.orEmpty(),
                     notes = state.notes.trim().ifBlank { null },
@@ -197,8 +209,9 @@ class AddItemViewModel
                     val result =
                         parcelRepository.createParcel(
                             idempotencyKey = idempotencyKey,
-                            sellerName = input.sellerName,
-                            sellerPhone = input.sellerPhone,
+                            title = input.title,
+                            senderName = input.senderName,
+                            senderPhone = input.senderPhone,
                             receiverName = input.receiverName,
                             receiverPhone = input.receiverPhone,
                             notes = input.notes,
@@ -232,8 +245,9 @@ class AddItemViewModel
 
         private data class ValidatedParcelInput(
             val photoUri: String,
-            val sellerName: String,
-            val sellerPhone: String,
+            val title: String?,
+            val senderName: String,
+            val senderPhone: String,
             val receiverName: String,
             val receiverPhone: String,
             val notes: String?,

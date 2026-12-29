@@ -1,7 +1,9 @@
 package com.tajikmarket.tojikmorket.feature.auth
 
 import app.cash.turbine.test
+import com.tajikmarket.tojikmorket.core.model.AppLanguage
 import com.tajikmarket.tojikmorket.core.testing.FakeAuthRepository
+import com.tajikmarket.tojikmorket.core.testing.FakeLanguageRepository
 import com.tajikmarket.tojikmorket.core.testing.TestDispatcherRule
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -18,7 +20,7 @@ class LoginViewModelTest {
     @Test
     fun submitWithEmptyFieldsShowsRequiredErrors() =
         runTest {
-            val viewModel = LoginViewModel(FakeAuthRepository())
+            val viewModel = LoginViewModel(FakeAuthRepository(), FakeLanguageRepository())
             viewModel.uiState.test {
                 awaitItem()
                 viewModel.onSubmit()
@@ -34,7 +36,7 @@ class LoginViewModelTest {
     fun submitWithInvalidPhoneShowsInvalidPhoneError() =
         runTest {
             val authRepo = FakeAuthRepository()
-            val viewModel = LoginViewModel(authRepo)
+            val viewModel = LoginViewModel(authRepo, FakeLanguageRepository())
             viewModel.uiState.test {
                 awaitItem()
                 viewModel.onPhoneChanged("12345")
@@ -54,7 +56,7 @@ class LoginViewModelTest {
     fun submitWithValidCredentialsNormalizesPhoneAndEmitsSuccess() =
         runTest {
             val authRepo = FakeAuthRepository()
-            val viewModel = LoginViewModel(authRepo)
+            val viewModel = LoginViewModel(authRepo, FakeLanguageRepository())
             viewModel.uiState.test {
                 awaitItem()
                 viewModel.onPhoneChanged("+992 90-000-00-01")
@@ -81,7 +83,7 @@ class LoginViewModelTest {
                 FakeAuthRepository().apply {
                     loginResult = FakeAuthRepository.invalidCredentialsError()
                 }
-            val viewModel = LoginViewModel(authRepo)
+            val viewModel = LoginViewModel(authRepo, FakeLanguageRepository())
             viewModel.uiState.test {
                 awaitItem()
                 viewModel.onPhoneChanged("900000001")
@@ -93,6 +95,21 @@ class LoginViewModelTest {
                 assertFalse(errorState.loginSucceeded)
                 assertFalse(errorState.isLoading)
                 assertEquals("Invalid phone number or password.", errorState.errorMessage)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun selectsLanguageViaLanguageRepository() =
+        runTest {
+            val languageRepo = FakeLanguageRepository()
+            val viewModel = LoginViewModel(FakeAuthRepository(), languageRepo)
+            viewModel.uiState.test {
+                assertEquals(AppLanguage.TAJIK, awaitItem().appLanguage)
+
+                viewModel.onLanguageSelected(AppLanguage.ENGLISH)
+                assertEquals(AppLanguage.ENGLISH, awaitItem().appLanguage)
+                assertEquals(AppLanguage.ENGLISH, languageRepo.currentLanguage)
                 cancelAndIgnoreRemainingEvents()
             }
         }

@@ -1,29 +1,43 @@
+@file:Suppress("TooManyFunctions")
+
 package com.tajikmarket.tojikmorket.feature.home
 
 import android.content.Intent
 import android.content.res.Configuration
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Inventory2
-import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.TaskAlt
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -40,10 +54,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.tajikmarket.tojikmorket.core.common.format.RelativeDateBucket
+import com.tajikmarket.tojikmorket.core.common.format.RelativeDateGrouper
 import com.tajikmarket.tojikmorket.core.designsystem.component.EmptyStateView
 import com.tajikmarket.tojikmorket.core.designsystem.component.TojikTopAppBar
 import com.tajikmarket.tojikmorket.core.designsystem.theme.TojikMorketTheme
@@ -57,6 +74,7 @@ import com.tajikmarket.tojikmorket.core.ui.FullscreenPhotoDialog
 import com.tajikmarket.tojikmorket.core.ui.OfflineBanner
 
 private const val LOAD_MORE_THRESHOLD = 3
+private const val TAB_SLIDE_DIVISOR = 10
 
 @Composable
 fun HomeRoute(
@@ -85,17 +103,20 @@ fun HomeRoute(
         }
     }
 
+    val appVersion = remember(context) { resolveAppVersion(context) }
+
     HomeScreen(
         uiState = uiState,
+        appVersion = appVersion,
         snackbarHostState = snackbarHostState,
         onTabSelected = viewModel::onTabSelected,
         onToggleExpand = viewModel::onToggleExpand,
         onRefresh = viewModel::onRefresh,
         onLoadMore = viewModel::onLoadMore,
-        onToggleTheme = viewModel::onToggleTheme,
+        onThemeModeSelected = viewModel::onThemeModeSelected,
         onLanguageSelected = viewModel::onLanguageSelected,
-        onOpenProfileSheet = viewModel::onOpenProfileSheet,
-        onDismissProfileSheet = viewModel::onDismissProfileSheet,
+        onOpenSettingsSheet = viewModel::onOpenSettingsSheet,
+        onDismissSettingsSheet = viewModel::onDismissSettingsSheet,
         onNavigateToAddItem = onNavigateToAddItem,
         onPhotoClick = viewModel::onOpenPhoto,
         onDismissPhoto = viewModel::onDismissPhoto,
@@ -123,19 +144,20 @@ private fun resolveSnackbarMessage(event: HomeSnackbarEvent?): String? =
         null -> null
     }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun HomeScreen(
     uiState: HomeUiState,
+    appVersion: String,
     snackbarHostState: SnackbarHostState,
     onTabSelected: (HomeTab) -> Unit,
     onToggleExpand: (String) -> Unit,
     onRefresh: () -> Unit,
     onLoadMore: () -> Unit,
-    onToggleTheme: (Boolean) -> Unit,
+    onThemeModeSelected: (ThemeMode) -> Unit,
     onLanguageSelected: (AppLanguage) -> Unit,
-    onOpenProfileSheet: () -> Unit,
-    onDismissProfileSheet: () -> Unit,
+    onOpenSettingsSheet: () -> Unit,
+    onDismissSettingsSheet: () -> Unit,
     onNavigateToAddItem: () -> Unit,
     onPhotoClick: (String) -> Unit,
     onDismissPhoto: () -> Unit,
@@ -148,21 +170,10 @@ internal fun HomeScreen(
     onLogout: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val isDark =
-        when (uiState.themeMode) {
-            ThemeMode.SYSTEM -> isSystemInDarkTheme()
-            ThemeMode.LIGHT -> false
-            ThemeMode.DARK -> true
-        }
-
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
-            HomeTopBar(
-                isDark = isDark,
-                onOpenProfileSheet = onOpenProfileSheet,
-                onToggleTheme = { onToggleTheme(isDark) },
-            )
+            HomeTopBar(onOpenSettings = onOpenSettingsSheet)
         },
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         floatingActionButton = {
@@ -175,9 +186,7 @@ internal fun HomeScreen(
         },
     ) { innerPadding ->
         Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
-            if (!uiState.isOnline) {
-                OfflineBanner()
-            }
+            AnimatedOfflineBanner(isVisible = !uiState.isOnline)
             HomeTabRow(selectedTab = uiState.selectedTab, onTabSelected = onTabSelected)
             HomeParcelList(
                 uiState = uiState,
@@ -193,8 +202,10 @@ internal fun HomeScreen(
 
     HomeOverlays(
         uiState = uiState,
-        onDismissProfileSheet = onDismissProfileSheet,
+        appVersion = appVersion,
+        onDismissSettingsSheet = onDismissSettingsSheet,
         onLanguageSelected = onLanguageSelected,
+        onThemeModeSelected = onThemeModeSelected,
         onLogout = onLogout,
         onPickupCodeChanged = onPickupCodeChanged,
         onConfirmDeliver = onConfirmDeliver,
@@ -204,33 +215,32 @@ internal fun HomeScreen(
     )
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun AnimatedOfflineBanner(isVisible: Boolean) {
+    AnimatedVisibility(
+        visible = isVisible,
+        enter =
+            expandVertically(animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec()) +
+                fadeIn(animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec()),
+        exit =
+            shrinkVertically(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec()) +
+                fadeOut(animationSpec = MaterialTheme.motionScheme.fastEffectsSpec()),
+    ) {
+        OfflineBanner()
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun HomeTopBar(
-    isDark: Boolean,
-    onOpenProfileSheet: () -> Unit,
-    onToggleTheme: () -> Unit,
-) {
+private fun HomeTopBar(onOpenSettings: () -> Unit) {
     TojikTopAppBar(
         title = stringResource(R.string.home_title),
-        navigationIcon = {
-            IconButton(onClick = onOpenProfileSheet) {
-                Icon(
-                    imageVector = Icons.Rounded.AccountCircle,
-                    contentDescription = stringResource(R.string.home_profile_desc),
-                )
-            }
-        },
         actions = {
-            IconButton(onClick = onToggleTheme) {
+            IconButton(onClick = onOpenSettings) {
                 Icon(
-                    imageVector = if (isDark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
-                    contentDescription =
-                        if (isDark) {
-                            stringResource(R.string.home_theme_to_light_desc)
-                        } else {
-                            stringResource(R.string.home_theme_to_dark_desc)
-                        },
+                    imageVector = Icons.Rounded.Settings,
+                    contentDescription = stringResource(R.string.home_settings_desc),
                 )
             }
         },
@@ -257,7 +267,7 @@ private fun HomeTabRow(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun HomeParcelList(
     uiState: HomeUiState,
@@ -268,49 +278,207 @@ private fun HomeParcelList(
     onCallPhone: (String) -> Unit,
     onDeliverClick: (Parcel) -> Unit,
 ) {
-    val items = if (uiState.selectedTab == HomeTab.ACTIVE) uiState.activeParcels else uiState.handedOverParcels
+    val activeListState = rememberLazyListState()
+    val handedOverListState = rememberLazyListState()
+    val spatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
+    val effectsSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    val fastEffectsSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+
     PullToRefreshBox(
         isRefreshing = uiState.isRefreshing,
         onRefresh = onRefresh,
         modifier = Modifier.fillMaxSize(),
     ) {
-        if (items.isEmpty() && !uiState.isRefreshing) {
-            HomeEmptyState(tab = uiState.selectedTab)
-        } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                itemsIndexed(items = items, key = { _, parcel -> parcel.id }) { index, parcel ->
-                    if (index >= items.size - LOAD_MORE_THRESHOLD) {
-                        LaunchedEffect(items.size, uiState.selectedTab) {
-                            onLoadMore()
-                        }
-                    }
-                    ExpandableParcelCard(
-                        parcel = parcel,
-                        expanded = uiState.expandedParcelId == parcel.id,
-                        onToggleExpand = { onToggleExpand(parcel.id) },
-                        onPhotoClick = onPhotoClick,
-                        onCallPhone = onCallPhone,
-                        onDeliverClick = { onDeliverClick(parcel) },
-                    )
-                }
-                if (uiState.isLoadingMore) {
-                    item(key = "loading_more") {
-                        Column(
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            CircularProgressIndicator(modifier = Modifier.size(24.dp))
-                        }
+        AnimatedContent(
+            targetState = uiState.selectedTab,
+            transitionSpec = {
+                val direction = if (targetState.ordinal >= initialState.ordinal) 1 else -1
+                (
+                    fadeIn(effectsSpec) +
+                        slideInHorizontally(spatialSpec) { direction * (it / TAB_SLIDE_DIVISOR) }
+                ).togetherWith(
+                    fadeOut(fastEffectsSpec) +
+                        slideOutHorizontally(spatialSpec) { -direction * (it / TAB_SLIDE_DIVISOR) },
+                )
+            },
+            label = "home_tab_content",
+        ) { tab ->
+            val items = if (tab == HomeTab.ACTIVE) uiState.activeParcels else uiState.handedOverParcels
+            val listState = if (tab == HomeTab.ACTIVE) activeListState else handedOverListState
+            HomeTabPage(
+                tab = tab,
+                items = items,
+                listState = listState,
+                isRefreshing = uiState.isRefreshing,
+                isLoadingMore = uiState.isLoadingMore,
+                expandedParcelId = uiState.expandedParcelId,
+                onLoadMore = onLoadMore,
+                onToggleExpand = onToggleExpand,
+                onPhotoClick = onPhotoClick,
+                onCallPhone = onCallPhone,
+                onDeliverClick = onDeliverClick,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun HomeTabPage(
+    tab: HomeTab,
+    items: List<Parcel>,
+    listState: LazyListState,
+    isRefreshing: Boolean,
+    isLoadingMore: Boolean,
+    expandedParcelId: String?,
+    onLoadMore: () -> Unit,
+    onToggleExpand: (String) -> Unit,
+    onPhotoClick: (String) -> Unit,
+    onCallPhone: (String) -> Unit,
+    onDeliverClick: (Parcel) -> Unit,
+) {
+    val fastEffects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+    val spatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
+    val sections =
+        remember(items, tab) {
+            RelativeDateGrouper.groupByDate(items) { parcel ->
+                if (tab == HomeTab.HANDED_OVER) parcel.deliveredAt ?: parcel.updatedAt else parcel.createdAt
+            }
+        }
+
+    if (items.isEmpty() && !isRefreshing) {
+        HomeEmptyState(tab = tab)
+    } else {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            renderParcelSections(
+                ParcelSectionArgs(
+                    tab = tab,
+                    sections = sections,
+                    totalItemCount = items.size,
+                    expandedParcelId = expandedParcelId,
+                    fastEffects = fastEffects,
+                    spatialSpec = spatialSpec,
+                    onLoadMore = onLoadMore,
+                    onToggleExpand = onToggleExpand,
+                    onPhotoClick = onPhotoClick,
+                    onCallPhone = onCallPhone,
+                    onDeliverClick = onDeliverClick,
+                ),
+            )
+            if (isLoadingMore) {
+                item(key = "loading_more") {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        CircularProgressIndicator(modifier = Modifier.size(24.dp))
                     }
                 }
             }
         }
     }
 }
+
+private data class ParcelSectionArgs(
+    val tab: HomeTab,
+    val sections: List<Pair<RelativeDateBucket, List<Parcel>>>,
+    val totalItemCount: Int,
+    val expandedParcelId: String?,
+    val fastEffects: androidx.compose.animation.core.FiniteAnimationSpec<Float>,
+    val spatialSpec: androidx.compose.animation.core.FiniteAnimationSpec<IntOffset>,
+    val onLoadMore: () -> Unit,
+    val onToggleExpand: (String) -> Unit,
+    val onPhotoClick: (String) -> Unit,
+    val onCallPhone: (String) -> Unit,
+    val onDeliverClick: (Parcel) -> Unit,
+)
+
+private fun androidx.compose.foundation.lazy.LazyListScope.renderParcelSections(args: ParcelSectionArgs) {
+    var flatIndex = 0
+    args.sections.forEach { (bucket, sectionParcels) ->
+        item(key = "date_header_${args.tab.name}_${bucket.key}") {
+            DateSectionHeader(
+                bucket = bucket,
+                modifier = Modifier.animateItem(args.fastEffects, args.spatialSpec, args.fastEffects),
+            )
+        }
+        val sectionStartIndex = flatIndex
+        flatIndex += sectionParcels.size
+        itemsIndexed(items = sectionParcels, key = { _, parcel -> parcel.id }) { idx, parcel ->
+            if (sectionStartIndex + idx >= args.totalItemCount - LOAD_MORE_THRESHOLD) {
+                LaunchedEffect(args.totalItemCount, args.tab) { args.onLoadMore() }
+            }
+            ExpandableParcelCard(
+                parcel = parcel,
+                expanded = args.expandedParcelId == parcel.id,
+                onToggleExpand = { args.onToggleExpand(parcel.id) },
+                onPhotoClick = args.onPhotoClick,
+                onCallPhone = args.onCallPhone,
+                onDeliverClick = { args.onDeliverClick(parcel) },
+                modifier = Modifier.animateItem(args.fastEffects, args.spatialSpec, args.fastEffects),
+            )
+        }
+    }
+}
+
+@Composable
+private fun DateSectionHeader(
+    bucket: RelativeDateBucket,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier.fillMaxWidth().padding(top = 6.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(
+            text = formatDateBucketLabel(bucket),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        HorizontalDivider(
+            modifier = Modifier.weight(1f),
+            color = MaterialTheme.colorScheme.outlineVariant,
+        )
+    }
+}
+
+@Composable
+private fun formatDateBucketLabel(bucket: RelativeDateBucket): String =
+    when (bucket) {
+        RelativeDateBucket.Today -> {
+            stringResource(R.string.home_date_today)
+        }
+
+        is RelativeDateBucket.DaysAgo -> {
+            if (bucket.days == 1) {
+                stringResource(R.string.home_date_days_ago_single, bucket.days)
+            } else {
+                stringResource(R.string.home_date_days_ago_plural, bucket.days)
+            }
+        }
+
+        is RelativeDateBucket.WeeksAgo -> {
+            if (bucket.weeks == 1) {
+                stringResource(R.string.home_date_weeks_ago_single, bucket.weeks)
+            } else {
+                stringResource(R.string.home_date_weeks_ago_plural, bucket.weeks)
+            }
+        }
+
+        is RelativeDateBucket.MonthsAgo -> {
+            if (bucket.months == 1) {
+                stringResource(R.string.home_date_months_ago_single, bucket.months)
+            } else {
+                stringResource(R.string.home_date_months_ago_plural, bucket.months)
+            }
+        }
+    }
 
 @Composable
 private fun HomeEmptyState(tab: HomeTab) {
@@ -333,8 +501,10 @@ private fun HomeEmptyState(tab: HomeTab) {
 @Composable
 private fun HomeOverlays(
     uiState: HomeUiState,
-    onDismissProfileSheet: () -> Unit,
+    appVersion: String,
+    onDismissSettingsSheet: () -> Unit,
     onLanguageSelected: (AppLanguage) -> Unit,
+    onThemeModeSelected: (ThemeMode) -> Unit,
     onLogout: () -> Unit,
     onPickupCodeChanged: (String) -> Unit,
     onConfirmDeliver: () -> Unit,
@@ -342,15 +512,15 @@ private fun HomeOverlays(
     onDismissDeliverDialog: () -> Unit,
     onDismissPhoto: () -> Unit,
 ) {
-    if (uiState.showProfileSheet) {
-        KeeperProfileBottomSheet(
-            profile = uiState.keeperProfile,
-            dailyStorageFee = uiState.dailyStorageFee,
-            currency = uiState.currency,
-            currentLanguage = uiState.appLanguage,
+    if (uiState.showSettingsSheet) {
+        SettingsBottomSheet(
+            appLanguage = uiState.appLanguage,
+            themeMode = uiState.themeMode,
+            appVersion = appVersion,
             onLanguageSelected = onLanguageSelected,
+            onThemeModeSelected = onThemeModeSelected,
             onLogout = onLogout,
-            onDismiss = onDismissProfileSheet,
+            onDismiss = onDismissSettingsSheet,
         )
     }
 
@@ -391,8 +561,9 @@ private fun HomeScreenPreview() {
                             Parcel(
                                 id = "1",
                                 trackingCode = "PK-74291038",
-                                sellerName = "Farrukh Rahimov",
-                                sellerPhone = "+992901234567",
+                                title = "iPhone 15 Pro",
+                                senderName = "Farrukh Rahimov",
+                                senderPhone = "+992901234567",
                                 receiverName = "Madina Saidova",
                                 receiverPhone = "+992935551122",
                                 imageUrl = "",
@@ -410,15 +581,16 @@ private fun HomeScreenPreview() {
                         ),
                     expandedParcelId = "1",
                 ),
+            appVersion = "1.0.0",
             snackbarHostState = remember { SnackbarHostState() },
             onTabSelected = {},
             onToggleExpand = {},
             onRefresh = {},
             onLoadMore = {},
-            onToggleTheme = {},
+            onThemeModeSelected = {},
             onLanguageSelected = {},
-            onOpenProfileSheet = {},
-            onDismissProfileSheet = {},
+            onOpenSettingsSheet = {},
+            onDismissSettingsSheet = {},
             onNavigateToAddItem = {},
             onPhotoClick = {},
             onDismissPhoto = {},

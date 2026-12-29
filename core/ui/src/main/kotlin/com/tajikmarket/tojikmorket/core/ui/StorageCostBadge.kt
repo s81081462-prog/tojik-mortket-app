@@ -11,22 +11,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.tajikmarket.tojikmorket.core.common.format.StorageCostFormatter
 import com.tajikmarket.tojikmorket.core.designsystem.theme.TojikMorketTheme
 
 @Composable
 fun StorageCostBadge(
     storageDays: Int,
-    totalStorageCost: Double,
-    currency: String,
     modifier: Modifier = Modifier,
 ) {
-    val formattedTotal = StorageCostFormatter.formatCost(totalStorageCost, currency)
     val label =
         if (storageDays == 1) {
-            stringResource(R.string.ui_storage_badge_single, storageDays, formattedTotal)
+            stringResource(R.string.ui_storage_badge_single, storageDays)
         } else {
-            stringResource(R.string.ui_storage_badge_plural, storageDays, formattedTotal)
+            stringResource(R.string.ui_storage_badge_plural, storageDays)
         }
 
     Surface(
@@ -51,8 +47,6 @@ private fun StorageCostBadgePreview() {
         Surface {
             StorageCostBadge(
                 storageDays = 3,
-                totalStorageCost = 30.0,
-                currency = "TJS",
                 modifier = Modifier.padding(16.dp),
             )
         }

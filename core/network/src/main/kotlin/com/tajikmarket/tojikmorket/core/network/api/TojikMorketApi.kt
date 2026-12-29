@@ -63,8 +63,9 @@ interface TojikMorketApi {
     @POST("api/v1/parcels")
     suspend fun createParcel(
         @Header("Idempotency-Key") idempotencyKey: String,
-        @Part("sellerName") sellerName: RequestBody,
-        @Part("sellerPhone") sellerPhone: RequestBody,
+        @Part("title") title: RequestBody?,
+        @Part("senderName") senderName: RequestBody,
+        @Part("senderPhone") senderPhone: RequestBody,
         @Part("receiverName") receiverName: RequestBody,
         @Part("receiverPhone") receiverPhone: RequestBody,
         @Part("notes") notes: RequestBody?,

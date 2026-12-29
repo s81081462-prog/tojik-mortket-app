@@ -43,16 +43,19 @@ class HomeViewModelTest {
         }
 
     @Test
-    fun togglesThemeViaThemeRepository() =
+    fun selectsThemeModeViaThemeRepository() =
         runTest {
             val themeRepo = FakeThemeRepository(ThemeMode.LIGHT)
             val viewModel = createViewModel(themeRepo = themeRepo)
 
-            viewModel.onToggleTheme(currentlyDark = false)
+            viewModel.onThemeModeSelected(ThemeMode.DARK)
             assertEquals(ThemeMode.DARK, themeRepo.currentMode)
 
-            viewModel.onToggleTheme(currentlyDark = true)
+            viewModel.onThemeModeSelected(ThemeMode.LIGHT)
             assertEquals(ThemeMode.LIGHT, themeRepo.currentMode)
+
+            viewModel.onThemeModeSelected(ThemeMode.SYSTEM)
+            assertEquals(ThemeMode.SYSTEM, themeRepo.currentMode)
         }
 
     @Test
@@ -157,12 +160,18 @@ class HomeViewModelTest {
 
             viewModel.uiState.test {
                 expectMostRecentItem()
-                viewModel.onOpenProfileSheet()
-                assertTrue(expectMostRecentItem().showProfileSheet)
+                viewModel.onOpenSettingsSheet()
+                assertTrue(expectMostRecentItem().showSettingsSheet)
+
+                viewModel.onDismissSettingsSheet()
+                assertFalse(expectMostRecentItem().showSettingsSheet)
+
+                viewModel.onOpenSettingsSheet()
+                assertTrue(expectMostRecentItem().showSettingsSheet)
 
                 viewModel.onLogout()
                 assertEquals(1, authRepo.logoutCallCount)
-                assertFalse(expectMostRecentItem().showProfileSheet)
+                assertFalse(expectMostRecentItem().showSettingsSheet)
                 cancelAndIgnoreRemainingEvents()
             }
         }

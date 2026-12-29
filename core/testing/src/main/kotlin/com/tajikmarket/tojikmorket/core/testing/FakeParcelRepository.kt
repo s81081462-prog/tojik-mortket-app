@@ -65,8 +65,9 @@ class FakeParcelRepository(
 
     override suspend fun createParcel(
         idempotencyKey: String,
-        sellerName: String,
-        sellerPhone: String,
+        title: String?,
+        senderName: String,
+        senderPhone: String,
         receiverName: String,
         receiverPhone: String,
         notes: String?,
@@ -78,8 +79,9 @@ class FakeParcelRepository(
             Parcel(
                 id = "created-${recordedIdempotencyKeys.size}",
                 trackingCode = nextCreatedTrackingCode,
-                sellerName = sellerName,
-                sellerPhone = sellerPhone,
+                title = title?.takeIf { it.isNotBlank() },
+                senderName = senderName,
+                senderPhone = senderPhone,
                 receiverName = receiverName,
                 receiverPhone = receiverPhone,
                 imageUrl = imageFile.toURI().toString(),
@@ -140,7 +142,7 @@ class FakeParcelRepository(
             parcelsState.value.firstOrNull { it.id == id }?.receiverPhone ?: "+992900000000"
         return AppResult.Success(
             ResendOtpResult(
-                message = "Pickup code sent to buyer.",
+                message = "Pickup code sent to receiver.",
                 parcelId = id,
                 recipientPhone = receiverPhone,
             ),

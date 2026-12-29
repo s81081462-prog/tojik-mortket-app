@@ -12,8 +12,9 @@ class ParcelMapperTest {
             ParcelResponse(
                 id = "id-1",
                 trackingCode = "PK-12345678",
-                sellerName = "Seller",
-                sellerPhone = "+992901112233",
+                title = "MacBook Air",
+                senderName = "Sender",
+                senderPhone = "+992901112233",
                 receiverName = "Receiver",
                 receiverPhone = "+992904445566",
                 imageUrl = "http://10.0.2.2:8080/uploads/img.jpg",
@@ -34,8 +35,9 @@ class ParcelMapperTest {
 
         assertEquals("id-1", model.id)
         assertEquals("PK-12345678", model.trackingCode)
-        assertEquals("Seller", model.sellerName)
-        assertEquals("+992901112233", model.sellerPhone)
+        assertEquals("MacBook Air", model.title)
+        assertEquals("Sender", model.senderName)
+        assertEquals("+992901112233", model.senderPhone)
         assertEquals("Receiver", model.receiverName)
         assertEquals("+992904445566", model.receiverPhone)
         assertEquals(ParcelStatus.DELIVERED, model.status)

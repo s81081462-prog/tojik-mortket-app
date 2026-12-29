@@ -31,8 +31,9 @@ interface TojikMorketNetworkDataSource {
 
     suspend fun createParcel(
         idempotencyKey: String,
-        sellerName: String,
-        sellerPhone: String,
+        title: String?,
+        senderName: String,
+        senderPhone: String,
         receiverName: String,
         receiverPhone: String,
         notes: String?,

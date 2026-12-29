@@ -10,10 +10,11 @@ data class ParcelEntity(
     val id: String,
     @ColumnInfo(name = "tracking_code")
     val trackingCode: String,
-    @ColumnInfo(name = "seller_name")
-    val sellerName: String,
-    @ColumnInfo(name = "seller_phone")
-    val sellerPhone: String,
+    val title: String?,
+    @ColumnInfo(name = "sender_name")
+    val senderName: String,
+    @ColumnInfo(name = "sender_phone")
+    val senderPhone: String,
     @ColumnInfo(name = "receiver_name")
     val receiverName: String,
     @ColumnInfo(name = "receiver_phone")

@@ -30,8 +30,9 @@ interface ParcelRepository {
 
     suspend fun createParcel(
         idempotencyKey: String,
-        sellerName: String,
-        sellerPhone: String,
+        title: String?,
+        senderName: String,
+        senderPhone: String,
         receiverName: String,
         receiverPhone: String,
         notes: String?,
@@ -124,8 +125,9 @@ internal class OfflineFirstParcelRepository
 
         override suspend fun createParcel(
             idempotencyKey: String,
-            sellerName: String,
-            sellerPhone: String,
+            title: String?,
+            senderName: String,
+            senderPhone: String,
             receiverName: String,
             receiverPhone: String,
             notes: String?,
@@ -135,8 +137,9 @@ internal class OfflineFirstParcelRepository
                 val result =
                     networkDataSource.createParcel(
                         idempotencyKey = idempotencyKey,
-                        sellerName = sellerName,
-                        sellerPhone = sellerPhone,
+                        title = title,
+                        senderName = senderName,
+                        senderPhone = senderPhone,
                         receiverName = receiverName,
                         receiverPhone = receiverPhone,
                         notes = notes,

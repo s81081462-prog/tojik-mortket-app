@@ -1,12 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="ui_storage_badge_single">%1$d day · %2$s</string>
-    <string name="ui_storage_badge_plural">%1$d days · %2$s</string>
+    <string name="ui_storage_badge_single">%1$d day</string>
+    <string name="ui_storage_badge_plural">%1$d days</string>
+    <string name="ui_storage_cost_message">Storage cost: %1$s</string>
+    <string name="ui_timeline_received">Received</string>
+    <string name="ui_timeline_handed_over">Handed over</string>
+    <string name="ui_timeline_in_storage">In storage</string>
+    <string name="ui_timeline_extra_days">+%1$d days</string>
     <string name="ui_storage_breakdown_title">Storage fee</string>
     <string name="ui_storage_breakdown_single">%1$d day × %2$s/day = %3$s</string>
     <string name="ui_storage_breakdown_plural">%1$d days × %2$s/day = %3$s</string>
-    <string name="ui_seller_label">Seller</string>
-    <string name="ui_buyer_label">Expected buyer</string>
+    <string name="ui_sender_label">Sender</string>
+    <string name="ui_receiver_label">Receiver</string>
     <string name="ui_received_label">Received</string>
     <string name="ui_handed_over_label">Handed over</string>
     <string name="ui_notes_label">Notes</string>
@@ -19,7 +24,7 @@
     <string name="ui_deliver_collect_message">Collect %1$s (%2$s) from %3$s.</string>
     <string name="ui_deliver_pickup_code_label">4-digit pickup code</string>
     <string name="ui_deliver_pickup_code_required">Enter the 4-digit pickup code</string>
-    <string name="ui_deliver_resend_code">Resend code to buyer</string>
+    <string name="ui_deliver_resend_code">Resend code to receiver</string>
     <string name="ui_deliver_resend_cooldown">Resend in %1$ds</string>
     <string name="ui_deliver_locked_message">Too many wrong attempts. Pickup is temporarily locked.</string>
     <string name="ui_deliver_confirm">Confirm delivery</string>

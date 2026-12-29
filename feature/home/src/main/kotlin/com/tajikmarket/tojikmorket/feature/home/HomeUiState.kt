@@ -51,7 +51,7 @@ data class HomeUiState(
     val isLoadingMore: Boolean = false,
     val canLoadMoreActive: Boolean = false,
     val canLoadMoreHandedOver: Boolean = false,
-    val showProfileSheet: Boolean = false,
+    val showSettingsSheet: Boolean = false,
     val deliverDialog: DeliverDialogState? = null,
     val fullscreenPhotoUrl: String? = null,
     val snackbarEvent: HomeSnackbarEvent? = null,

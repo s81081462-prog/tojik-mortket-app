@@ -1,6 +1,7 @@
 package com.tajikmarket.tojikmorket.splash
 
 import android.content.res.Configuration
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -10,51 +11,44 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Storefront
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.tajikmarket.tojikmorket.R
-import com.tajikmarket.tojikmorket.core.designsystem.component.TojikPrimaryButton
 import com.tajikmarket.tojikmorket.core.designsystem.theme.ProvideAppLanguage
 import com.tajikmarket.tojikmorket.core.designsystem.theme.TojikMorketTheme
 import com.tajikmarket.tojikmorket.core.model.AppLanguage
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
-internal const val DEFAULT_SPLASH_AUTO_ADVANCE_MS = 2_500L
+internal const val DEFAULT_SPLASH_AUTO_ADVANCE_MS = 1_500L
+private const val SPLASH_BRAND_INITIAL_SCALE = 0.92f
+private const val SPLASH_BRAND_TARGET = 1f
+private const val SPLASH_BRAND_INITIAL_ALPHA = 0f
 
 @Composable
 internal fun SplashScreen(
-    currentLanguage: AppLanguage,
-    onLanguageSelected: (AppLanguage) -> Unit,
-    onContinue: () -> Unit,
+    onFinished: () -> Unit,
     modifier: Modifier = Modifier,
     autoAdvanceDelayMs: Long? = DEFAULT_SPLASH_AUTO_ADVANCE_MS,
 ) {
-    var languageMenuExpanded by remember { mutableStateOf(false) }
-
-    LaunchedEffect(autoAdvanceDelayMs, languageMenuExpanded, currentLanguage) {
-        if (autoAdvanceDelayMs != null && !languageMenuExpanded) {
+    LaunchedEffect(autoAdvanceDelayMs) {
+        if (autoAdvanceDelayMs != null) {
             delay(autoAdvanceDelayMs)
-            onContinue()
+            onFinished()
         }
     }
 
@@ -69,86 +63,31 @@ internal fun SplashScreen(
                     .safeDrawingPadding()
                     .padding(24.dp),
         ) {
-            SplashLanguagePicker(
-                currentLanguage = currentLanguage,
-                expanded = languageMenuExpanded,
-                onExpandedChange = { languageMenuExpanded = it },
-                onLanguageSelected = { language ->
-                    languageMenuExpanded = false
-                    onLanguageSelected(language)
-                },
-                modifier = Modifier.align(Alignment.TopEnd),
-            )
             SplashBranding(modifier = Modifier.align(Alignment.Center))
-            TojikPrimaryButton(
-                text = stringResource(R.string.splash_continue),
-                onClick = onContinue,
-                modifier = Modifier.align(Alignment.BottomCenter),
-            )
         }
     }
 }
 
-@Composable
-private fun SplashLanguagePicker(
-    currentLanguage: AppLanguage,
-    expanded: Boolean,
-    onExpandedChange: (Boolean) -> Unit,
-    onLanguageSelected: (AppLanguage) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Box(modifier = modifier) {
-        FilledTonalIconButton(onClick = { onExpandedChange(true) }) {
-            Icon(
-                imageVector = Icons.Rounded.Language,
-                contentDescription = stringResource(R.string.splash_change_language_desc),
-            )
-        }
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { onExpandedChange(false) },
-        ) {
-            LanguageDropdownItem(
-                label = stringResource(R.string.language_tajik),
-                selected = currentLanguage == AppLanguage.TAJIK,
-                onClick = { onLanguageSelected(AppLanguage.TAJIK) },
-            )
-            LanguageDropdownItem(
-                label = stringResource(R.string.language_english),
-                selected = currentLanguage == AppLanguage.ENGLISH,
-                onClick = { onLanguageSelected(AppLanguage.ENGLISH) },
-            )
-        }
-    }
-}
-
-@Composable
-private fun LanguageDropdownItem(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    DropdownMenuItem(
-        text = { Text(text = label) },
-        onClick = onClick,
-        trailingIcon =
-            if (selected) {
-                {
-                    Icon(
-                        imageVector = Icons.Rounded.Check,
-                        contentDescription = null,
-                    )
-                }
-            } else {
-                null
-            },
-    )
-}
-
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun SplashBranding(modifier: Modifier = Modifier) {
+    val scale = remember { Animatable(SPLASH_BRAND_INITIAL_SCALE) }
+    val alpha = remember { Animatable(SPLASH_BRAND_INITIAL_ALPHA) }
+    val spatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    val effectsSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+
+    LaunchedEffect(Unit) {
+        launch { scale.animateTo(targetValue = SPLASH_BRAND_TARGET, animationSpec = spatialSpec) }
+        launch { alpha.animateTo(targetValue = SPLASH_BRAND_TARGET, animationSpec = effectsSpec) }
+    }
+
     Column(
-        modifier = modifier,
+        modifier =
+            modifier.graphicsLayer {
+                scaleX = scale.value
+                scaleY = scale.value
+                this.alpha = alpha.value
+            },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Surface(
@@ -187,9 +126,7 @@ private fun SplashScreenTajikPreview() {
     ProvideAppLanguage(language = AppLanguage.TAJIK) {
         TojikMorketTheme {
             SplashScreen(
-                currentLanguage = AppLanguage.TAJIK,
-                onLanguageSelected = {},
-                onContinue = {},
+                onFinished = {},
                 autoAdvanceDelayMs = null,
             )
         }
@@ -202,9 +139,7 @@ private fun SplashScreenEnglishPreview() {
     ProvideAppLanguage(language = AppLanguage.ENGLISH) {
         TojikMorketTheme {
             SplashScreen(
-                currentLanguage = AppLanguage.ENGLISH,
-                onLanguageSelected = {},
-                onContinue = {},
+                onFinished = {},
                 autoAdvanceDelayMs = null,
             )
         }

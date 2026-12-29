@@ -7,7 +7,7 @@ import com.tajikmarket.tojikmorket.core.database.entity.ParcelEntity
 
 @Database(
     entities = [ParcelEntity::class],
-    version = 1,
+    version = 2,
     exportSchema = true,
 )
 abstract class TojikMorketDatabase : RoomDatabase() {

@@ -1,26 +1,41 @@
 package com.tajikmarket.tojikmorket.feature.auth
 
 import android.content.res.Configuration
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Phone
 import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -29,8 +44,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -44,6 +65,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tajikmarket.tojikmorket.core.designsystem.component.TojikPrimaryButton
 import com.tajikmarket.tojikmorket.core.designsystem.component.TojikTextField
 import com.tajikmarket.tojikmorket.core.designsystem.theme.TojikMorketTheme
+import com.tajikmarket.tojikmorket.core.model.AppLanguage
 
 @Composable
 fun LoginRoute(
@@ -65,6 +87,7 @@ fun LoginRoute(
         onPhoneChanged = viewModel::onPhoneChanged,
         onPasswordChanged = viewModel::onPasswordChanged,
         onTogglePasswordVisibility = viewModel::onTogglePasswordVisibility,
+        onLanguageSelected = viewModel::onLanguageSelected,
         onSubmit = viewModel::onSubmit,
         modifier = modifier,
     )
@@ -76,6 +99,7 @@ internal fun LoginScreen(
     onPhoneChanged: (String) -> Unit,
     onPasswordChanged: (String) -> Unit,
     onTogglePasswordVisibility: () -> Unit,
+    onLanguageSelected: (AppLanguage) -> Unit,
     onSubmit: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -83,36 +107,94 @@ internal fun LoginScreen(
         modifier = modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.surface,
     ) {
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .safeDrawingPadding()
-                    .imePadding()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 24.dp, vertical = 32.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            LoginHeader()
-            Spacer(modifier = Modifier.height(32.dp))
-            LoginFields(
-                uiState = uiState,
-                onPhoneChanged = onPhoneChanged,
-                onPasswordChanged = onPasswordChanged,
-                onTogglePasswordVisibility = onTogglePasswordVisibility,
-                onSubmit = onSubmit,
-            )
-            uiState.errorMessage?.let { message ->
-                Spacer(modifier = Modifier.height(12.dp))
-                LoginErrorBanner(message = message)
+        Box(modifier = Modifier.fillMaxSize()) {
+            Column(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .statusBarsPadding()
+                        .navigationBarsPadding()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Top,
+            ) {
+                Spacer(modifier = Modifier.height(48.dp))
+                LoginHeader()
+                Spacer(modifier = Modifier.height(32.dp))
+                LoginFields(
+                    uiState = uiState,
+                    onPhoneChanged = onPhoneChanged,
+                    onPasswordChanged = onPasswordChanged,
+                    onTogglePasswordVisibility = onTogglePasswordVisibility,
+                    onSubmit = onSubmit,
+                )
+                AnimatedLoginErrorBanner(errorMessage = uiState.errorMessage)
+                Spacer(modifier = Modifier.height(24.dp))
+                TojikPrimaryButton(
+                    text = stringResource(R.string.auth_sign_in),
+                    onClick = onSubmit,
+                    isLoading = uiState.isLoading,
+                )
+                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.windowInsetsBottomHeight(WindowInsets.ime))
             }
-            Spacer(modifier = Modifier.height(24.dp))
-            TojikPrimaryButton(
-                text = stringResource(R.string.auth_sign_in),
-                onClick = onSubmit,
-                isLoading = uiState.isLoading,
+            LoginLanguagePicker(
+                currentLanguage = uiState.appLanguage,
+                onLanguageSelected = onLanguageSelected,
+                modifier =
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .statusBarsPadding()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
             )
+        }
+    }
+}
+
+@Composable
+private fun LoginLanguagePicker(
+    currentLanguage: AppLanguage,
+    onLanguageSelected: (AppLanguage) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var expanded by remember { mutableStateOf(false) }
+
+    Box(modifier = modifier) {
+        FilledTonalIconButton(
+            onClick = { expanded = true },
+            modifier = Modifier.focusProperties { canFocus = false },
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Language,
+                contentDescription = stringResource(R.string.auth_change_language_desc),
+            )
+        }
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+        ) {
+            AppLanguage.entries.forEach { language ->
+                val labelRes =
+                    when (language) {
+                        AppLanguage.TAJIK -> R.string.auth_language_tajik
+                        AppLanguage.ENGLISH -> R.string.auth_language_english
+                    }
+                val isSelected = language == currentLanguage
+                DropdownMenuItem(
+                    text = { Text(text = stringResource(labelRes)) },
+                    onClick = {
+                        expanded = false
+                        onLanguageSelected(language)
+                    },
+                    trailingIcon =
+                        if (isSelected) {
+                            { Icon(imageVector = Icons.Rounded.Check, contentDescription = null) }
+                        } else {
+                            null
+                        },
+                )
+            }
         }
     }
 }
@@ -155,51 +237,93 @@ private fun LoginFields(
     onTogglePasswordVisibility: () -> Unit,
     onSubmit: () -> Unit,
 ) {
+    val passwordFocusRequester = remember { FocusRequester() }
+    PhoneInputField(
+        phone = uiState.phone,
+        error = uiState.phoneError,
+        enabled = !uiState.isLoading,
+        onPhoneChanged = onPhoneChanged,
+        onNext = { passwordFocusRequester.requestFocus() },
+    )
+    Spacer(modifier = Modifier.height(12.dp))
+    PasswordInputField(
+        password = uiState.password,
+        error = uiState.passwordError,
+        isVisible = uiState.isPasswordVisible,
+        enabled = !uiState.isLoading,
+        focusRequester = passwordFocusRequester,
+        onPasswordChanged = onPasswordChanged,
+        onToggleVisibility = onTogglePasswordVisibility,
+        onSubmit = onSubmit,
+    )
+}
+
+@Composable
+private fun PhoneInputField(
+    phone: String,
+    error: LoginFieldError?,
+    enabled: Boolean,
+    onPhoneChanged: (String) -> Unit,
+    onNext: () -> Unit,
+) {
     val phoneErrorText =
-        when (uiState.phoneError) {
+        when (error) {
             LoginFieldError.REQUIRED -> stringResource(R.string.auth_error_phone_required)
             LoginFieldError.INVALID_PHONE -> stringResource(R.string.auth_error_phone_invalid)
             null -> null
         }
     TojikTextField(
-        value = uiState.phone,
+        value = phone,
         onValueChange = onPhoneChanged,
         label = stringResource(R.string.auth_phone_label),
         placeholder = stringResource(R.string.auth_phone_placeholder),
         supportingText = phoneErrorText,
         isError = phoneErrorText != null,
-        enabled = !uiState.isLoading,
+        enabled = enabled,
         leadingIcon = { Icon(imageVector = Icons.Rounded.Phone, contentDescription = null) },
         keyboardOptions =
             KeyboardOptions(
                 keyboardType = KeyboardType.Phone,
                 imeAction = ImeAction.Next,
             ),
+        keyboardActions = KeyboardActions(onNext = { onNext() }),
     )
-    Spacer(modifier = Modifier.height(12.dp))
+}
+
+@Composable
+private fun PasswordInputField(
+    password: String,
+    error: LoginFieldError?,
+    isVisible: Boolean,
+    enabled: Boolean,
+    focusRequester: FocusRequester,
+    onPasswordChanged: (String) -> Unit,
+    onToggleVisibility: () -> Unit,
+    onSubmit: () -> Unit,
+) {
     val passwordErrorText =
-        if (uiState.passwordError == LoginFieldError.REQUIRED) {
+        if (error == LoginFieldError.REQUIRED) {
             stringResource(R.string.auth_error_password_required)
         } else {
             null
         }
     TojikTextField(
-        value = uiState.password,
+        value = password,
         onValueChange = onPasswordChanged,
         label = stringResource(R.string.auth_password_label),
+        modifier = Modifier.focusRequester(focusRequester),
         supportingText = passwordErrorText,
         isError = passwordErrorText != null,
-        enabled = !uiState.isLoading,
+        enabled = enabled,
         leadingIcon = { Icon(imageVector = Icons.Rounded.Lock, contentDescription = null) },
         trailingIcon = {
             PasswordVisibilityToggle(
-                isVisible = uiState.isPasswordVisible,
-                enabled = !uiState.isLoading,
-                onClick = onTogglePasswordVisibility,
+                isVisible = isVisible,
+                enabled = enabled,
+                onClick = onToggleVisibility,
             )
         },
-        visualTransformation =
-            if (uiState.isPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+        visualTransformation = if (isVisible) VisualTransformation.None else PasswordVisualTransformation(),
         keyboardOptions =
             KeyboardOptions(
                 keyboardType = KeyboardType.Password,
@@ -222,8 +346,36 @@ private fun PasswordVisibilityToggle(
         } else {
             stringResource(R.string.auth_show_password)
         }
-    IconButton(onClick = onClick, enabled = enabled) {
+    IconButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.focusProperties { canFocus = false },
+    ) {
         Icon(imageVector = visibilityIcon, contentDescription = contentDescription)
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun AnimatedLoginErrorBanner(errorMessage: String?) {
+    var displayedMessage by remember { mutableStateOf("") }
+    if (errorMessage != null) {
+        displayedMessage = errorMessage
+    }
+
+    AnimatedVisibility(
+        visible = errorMessage != null,
+        enter =
+            expandVertically(animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec()) +
+                fadeIn(animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec()),
+        exit =
+            shrinkVertically(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec()) +
+                fadeOut(animationSpec = MaterialTheme.motionScheme.fastEffectsSpec()),
+    ) {
+        Column {
+            Spacer(modifier = Modifier.height(12.dp))
+            LoginErrorBanner(message = displayedMessage)
+        }
     }
 }
 
@@ -253,6 +405,7 @@ private fun LoginScreenPreview() {
             onPhoneChanged = {},
             onPasswordChanged = {},
             onTogglePasswordVisibility = {},
+            onLanguageSelected = {},
             onSubmit = {},
         )
     }

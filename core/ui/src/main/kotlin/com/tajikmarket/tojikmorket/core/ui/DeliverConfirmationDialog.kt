@@ -195,8 +195,9 @@ private fun DeliverConfirmationDialogPreview() {
                 Parcel(
                     id = "1",
                     trackingCode = "PK-74291038",
-                    sellerName = "Farrukh",
-                    sellerPhone = "+992901234567",
+                    title = "iPhone 15 Pro",
+                    senderName = "Farrukh",
+                    senderPhone = "+992901234567",
                     receiverName = "Madina Saidova",
                     receiverPhone = "+992935551122",
                     imageUrl = "",

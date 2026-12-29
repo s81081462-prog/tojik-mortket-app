@@ -11,4 +11,7 @@
     <string name="auth_error_phone_required">Рақами телефонро ворид кунед</string>
     <string name="auth_error_phone_invalid">Рақами дурусти телефони Тоҷикистонро ворид кунед</string>
     <string name="auth_error_password_required">Рамзро ворид кунед</string>
+    <string name="auth_change_language_desc">Иваз кардани забон</string>
+    <string name="auth_language_tajik">Тоҷикӣ</string>
+    <string name="auth_language_english">English</string>
 </resources>

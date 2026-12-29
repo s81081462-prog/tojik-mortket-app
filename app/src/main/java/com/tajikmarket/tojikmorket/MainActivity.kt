@@ -6,14 +6,25 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.unit.IntOffset
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -39,6 +50,11 @@ import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+
+private const val SPLASH_ENTER_SCALE = 0.96f
+private const val SPLASH_EXIT_SCALE = 1.04f
+private const val NAV_ENTER_SLIDE_DIVISOR = 8
+private const val NAV_EXIT_SLIDE_DIVISOR = 10
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -71,17 +87,10 @@ class MainActivity : ComponentActivity() {
                 UpdateEdgeToEdge(darkTheme = darkTheme)
                 ProvideAppLanguage(language = state.appLanguage) {
                     TojikMorketTheme(darkTheme = darkTheme) {
-                        Crossfade(targetState = state.showSplash, label = "splash_to_content") { showSplash ->
-                            if (showSplash) {
-                                SplashScreen(
-                                    currentLanguage = state.appLanguage,
-                                    onLanguageSelected = viewModel::onLanguageSelected,
-                                    onContinue = viewModel::onSplashFinished,
-                                )
-                            } else {
-                                TojikMorketAppNavHost(isAuthenticated = state.isAuthenticated)
-                            }
-                        }
+                        SplashToContentHost(
+                            state = state,
+                            onSplashFinished = viewModel::onSplashFinished,
+                        )
                     }
                 }
             }
@@ -108,6 +117,35 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun SplashToContentHost(
+    state: MainActivityUiState.Success,
+    onSplashFinished: () -> Unit,
+) {
+    val defaultEffects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    val fastEffects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+    val defaultSpatial = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    val fastSpatial = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
+
+    AnimatedContent(
+        targetState = state.showSplash,
+        transitionSpec = {
+            (fadeIn(defaultEffects) + scaleIn(initialScale = SPLASH_ENTER_SCALE, animationSpec = defaultSpatial))
+                .togetherWith(
+                    fadeOut(fastEffects) + scaleOut(targetScale = SPLASH_EXIT_SCALE, animationSpec = fastSpatial),
+                )
+        },
+        label = "splash_to_content",
+    ) { showSplash ->
+        if (showSplash) {
+            SplashScreen(onFinished = onSplashFinished)
+        } else {
+            TojikMorketAppNavHost(isAuthenticated = state.isAuthenticated)
+        }
+    }
+}
+
 @Composable
 private fun shouldUseDarkTheme(themeMode: ThemeMode): Boolean =
     when (themeMode) {
@@ -116,32 +154,35 @@ private fun shouldUseDarkTheme(themeMode: ThemeMode): Boolean =
         ThemeMode.DARK -> true
     }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun TojikMorketAppNavHost(isAuthenticated: Boolean) {
     val navController = rememberNavController()
-    var lastAuthState by androidx.compose.runtime.remember { mutableStateOf(isAuthenticated) }
+    var lastAuthState by remember { mutableStateOf(isAuthenticated) }
+    val spatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
+    val effectsSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    val fastEffectsSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
 
     LaunchedEffect(isAuthenticated) {
         if (isAuthenticated != lastAuthState) {
             lastAuthState = isAuthenticated
-            val targetOptions =
-                navOptions {
-                    popUpTo(navController.graph.findStartDestination().id) {
-                        inclusive = true
-                    }
-                    launchSingleTop = true
-                }
-            if (isAuthenticated) {
-                navController.navigateToHome(targetOptions)
-            } else {
-                navController.navigateToLogin(targetOptions)
-            }
+            navigateForAuthState(navController, isAuthenticated)
         }
     }
 
     NavHost(
         navController = navController,
         startDestination = if (isAuthenticated) HomeNavRoute else LoginNavRoute,
+        enterTransition = { fadeIn(effectsSpec) + slideInHorizontally(spatialSpec) { it / NAV_ENTER_SLIDE_DIVISOR } },
+        exitTransition = {
+            fadeOut(fastEffectsSpec) + slideOutHorizontally(spatialSpec) { -it / NAV_EXIT_SLIDE_DIVISOR }
+        },
+        popEnterTransition = {
+            fadeIn(effectsSpec) + slideInHorizontally(spatialSpec) { -it / NAV_ENTER_SLIDE_DIVISOR }
+        },
+        popExitTransition = {
+            fadeOut(fastEffectsSpec) + slideOutHorizontally(spatialSpec) { it / NAV_EXIT_SLIDE_DIVISOR }
+        },
     ) {
         loginScreen(
             onLoginSuccess = {
@@ -153,17 +194,29 @@ private fun TojikMorketAppNavHost(isAuthenticated: Boolean) {
                 navController.navigateToHome(options)
             },
         )
-        homeScreen(
-            onNavigateToAddItem = { navController.navigateToAddItem() },
-        )
+        homeScreen(onNavigateToAddItem = { navController.navigateToAddItem() })
         addItemScreen(
             onNavigateBack = { navController.popBackStack() },
             onItemAdded = { trackingCode ->
-                navController.previousBackStackEntry
-                    ?.savedStateHandle
-                    ?.set(ADDED_TRACKING_CODE_KEY, trackingCode)
+                navController.previousBackStackEntry?.savedStateHandle?.set(ADDED_TRACKING_CODE_KEY, trackingCode)
                 navController.popBackStack()
             },
         )
+    }
+}
+
+private fun navigateForAuthState(
+    navController: androidx.navigation.NavHostController,
+    isAuthenticated: Boolean,
+) {
+    val targetOptions =
+        navOptions {
+            popUpTo(navController.graph.findStartDestination().id) { inclusive = true }
+            launchSingleTop = true
+        }
+    if (isAuthenticated) {
+        navController.navigateToHome(targetOptions)
+    } else {
+        navController.navigateToLogin(targetOptions)
     }
 }

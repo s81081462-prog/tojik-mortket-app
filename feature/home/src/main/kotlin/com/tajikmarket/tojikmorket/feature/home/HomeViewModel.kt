@@ -38,7 +38,7 @@ private data class HomeLocalState(
     val isLoadingMore: Boolean = false,
     val canLoadMoreActive: Boolean = false,
     val canLoadMoreHandedOver: Boolean = false,
-    val showProfileSheet: Boolean = false,
+    val showSettingsSheet: Boolean = false,
     val deliverDialog: DeliverDialogState? = null,
     val fullscreenPhotoUrl: String? = null,
     val snackbarEvent: HomeSnackbarEvent? = null,
@@ -165,19 +165,18 @@ class HomeViewModel
             }
         }
 
-        fun onToggleTheme(currentlyDark: Boolean) {
+        fun onThemeModeSelected(themeMode: ThemeMode) {
             viewModelScope.launch {
-                val target = if (currentlyDark) ThemeMode.LIGHT else ThemeMode.DARK
-                themeRepository.setThemeMode(target)
+                themeRepository.setThemeMode(themeMode)
             }
         }
 
-        fun onOpenProfileSheet() {
-            localState.update { it.copy(showProfileSheet = true) }
+        fun onOpenSettingsSheet() {
+            localState.update { it.copy(showSettingsSheet = true) }
         }
 
-        fun onDismissProfileSheet() {
-            localState.update { it.copy(showProfileSheet = false) }
+        fun onDismissSettingsSheet() {
+            localState.update { it.copy(showSettingsSheet = false) }
         }
 
         fun onOpenDeliverDialog(parcel: Parcel) {
@@ -310,7 +309,7 @@ class HomeViewModel
 
         fun onLogout() {
             viewModelScope.launch {
-                localState.update { it.copy(showProfileSheet = false, deliverDialog = null) }
+                localState.update { it.copy(showSettingsSheet = false, deliverDialog = null) }
                 authRepository.logout()
             }
         }
@@ -357,7 +356,7 @@ class HomeViewModel
                 isLoadingMore = local.isLoadingMore,
                 canLoadMoreActive = local.canLoadMoreActive,
                 canLoadMoreHandedOver = local.canLoadMoreHandedOver,
-                showProfileSheet = local.showProfileSheet,
+                showSettingsSheet = local.showSettingsSheet,
                 deliverDialog = dialogWithCooldown,
                 fullscreenPhotoUrl = local.fullscreenPhotoUrl,
                 snackbarEvent = local.snackbarEvent,

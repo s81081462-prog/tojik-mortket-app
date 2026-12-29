@@ -15,8 +15,9 @@ fun ParcelResponse.asEntity(): ParcelEntity =
     ParcelEntity(
         id = id,
         trackingCode = trackingCode,
-        sellerName = sellerName,
-        sellerPhone = sellerPhone,
+        title = title,
+        senderName = senderName,
+        senderPhone = senderPhone,
         receiverName = receiverName,
         receiverPhone = receiverPhone,
         imageUrl = imageUrl,
@@ -36,8 +37,9 @@ fun ParcelEntity.asExternalModel(): Parcel =
     Parcel(
         id = id,
         trackingCode = trackingCode,
-        sellerName = sellerName,
-        sellerPhone = sellerPhone,
+        title = title,
+        senderName = senderName,
+        senderPhone = senderPhone,
         receiverName = receiverName,
         receiverPhone = receiverPhone,
         imageUrl = imageUrl,

@@ -109,8 +109,9 @@ internal class DemoNetworkDataSource
                                 true
                             } else {
                                 parcel.trackingCode.lowercase().contains(q) ||
-                                    parcel.sellerName.lowercase().contains(q) ||
-                                    parcel.sellerPhone.lowercase().contains(q) ||
+                                    parcel.title?.lowercase()?.contains(q) == true ||
+                                    parcel.senderName.lowercase().contains(q) ||
+                                    parcel.senderPhone.lowercase().contains(q) ||
                                     parcel.receiverName.lowercase().contains(q) ||
                                     parcel.receiverPhone.lowercase().contains(q)
                             }
@@ -176,8 +177,9 @@ internal class DemoNetworkDataSource
 
         override suspend fun createParcel(
             idempotencyKey: String,
-            sellerName: String,
-            sellerPhone: String,
+            title: String?,
+            senderName: String,
+            senderPhone: String,
             receiverName: String,
             receiverPhone: String,
             notes: String?,
@@ -197,8 +199,9 @@ internal class DemoNetworkDataSource
                     ParcelResponse(
                         id = newId,
                         trackingCode = tracking,
-                        sellerName = sellerName,
-                        sellerPhone = sellerPhone,
+                        title = title?.takeIf { it.isNotBlank() },
+                        senderName = senderName,
+                        senderPhone = senderPhone,
                         receiverName = receiverName,
                         receiverPhone = receiverPhone,
                         imageUrl = persistedImage,
@@ -296,7 +299,7 @@ internal class DemoNetworkDataSource
                 resendTimestampsMs[id] = nowMs
                 AppResult.Success(
                     ResendOtpResponse(
-                        message = "Pickup code sent to buyer.",
+                        message = "Pickup code sent to receiver.",
                         parcelId = parcel.id,
                         recipientPhone = parcel.receiverPhone,
                     ),
@@ -324,34 +327,39 @@ internal class DemoNetworkDataSource
             )
 
         private fun sampleSmsLogs(parcel: ParcelResponse): List<SmsLogResponse> =
-            listOf(
-                SmsLogResponse(
-                    id = "sms-${parcel.id}-1",
-                    parcelId = parcel.id,
-                    recipientPhone = parcel.sellerPhone,
-                    type = "DROP_OFF_SELLER",
-                    status = "SENT",
-                    message = "Item ${parcel.trackingCode} received at Tojik morket.",
-                    createdAt = parcel.createdAt,
-                ),
-                SmsLogResponse(
-                    id = "sms-${parcel.id}-2",
-                    parcelId = parcel.id,
-                    recipientPhone = parcel.receiverPhone,
-                    type = "PICKUP_CODE_BUYER",
-                    status = "SENT",
-                    message = "Your pickup code for ${parcel.trackingCode} is $DEMO_VALID_PICKUP_CODE.",
-                    createdAt = parcel.createdAt,
-                ),
-            )
+            buildList {
+                add(
+                    SmsLogResponse(
+                        id = 1L,
+                        recipientPhone = parcel.receiverPhone,
+                        smsType = "DROP_OFF_RECEIVER",
+                        status = "SENT",
+                        retryCount = 0,
+                        createdAt = parcel.createdAt,
+                    ),
+                )
+                if (parcel.status == "DELIVERED") {
+                    add(
+                        SmsLogResponse(
+                            id = 2L,
+                            recipientPhone = parcel.senderPhone,
+                            smsType = "PICK_UP_SENDER",
+                            status = "SENT",
+                            retryCount = 0,
+                            createdAt = parcel.deliveredAt ?: parcel.updatedAt,
+                        ),
+                    )
+                }
+            }
 
         private fun seedFixtures(): List<ParcelResponse> =
             listOf(
                 ParcelResponse(
                     id = "demo-parcel-1",
                     trackingCode = "PK-74291038",
-                    sellerName = "Farrukh Rahimov",
-                    sellerPhone = "+992901234567",
+                    title = "iPhone 15 Pro",
+                    senderName = "Farrukh Rahimov",
+                    senderPhone = "+992901234567",
                     receiverName = "Madina Saidova",
                     receiverPhone = "+992935551122",
                     imageUrl = "",
@@ -369,8 +377,9 @@ internal class DemoNetworkDataSource
                 ParcelResponse(
                     id = "demo-parcel-2",
                     trackingCode = "PK-88104512",
-                    sellerName = "Rustam Nazarov",
-                    sellerPhone = "+992918884433",
+                    title = "MacBook Air",
+                    senderName = "Rustam Nazarov",
+                    senderPhone = "+992918884433",
                     receiverName = "Dilshod Sharifov",
                     receiverPhone = "+992987654321",
                     imageUrl = "",
@@ -388,8 +397,9 @@ internal class DemoNetworkDataSource
                 ParcelResponse(
                     id = "demo-parcel-3",
                     trackingCode = "PK-55019284",
-                    sellerName = "Zarina Hakimova",
-                    sellerPhone = "+992927770099",
+                    title = "Winter jackets bag",
+                    senderName = "Zarina Hakimova",
+                    senderPhone = "+992927770099",
                     receiverName = "Bahrom Mirzoev",
                     receiverPhone = "+992904448877",
                     imageUrl = "",
@@ -407,8 +417,9 @@ internal class DemoNetworkDataSource
                 ParcelResponse(
                     id = "demo-parcel-4",
                     trackingCode = "PK-31048291",
-                    sellerName = "Sohib Kurbonov",
-                    sellerPhone = "+992901112233",
+                    title = "Coffee grinder",
+                    senderName = "Sohib Kurbonov",
+                    senderPhone = "+992901112233",
                     receiverName = "Nilufar Odinaeva",
                     receiverPhone = "+992939990011",
                     imageUrl = "",
@@ -426,8 +437,9 @@ internal class DemoNetworkDataSource
                 ParcelResponse(
                     id = "demo-parcel-5",
                     trackingCode = "PK-62091847",
-                    sellerName = "Aziz Boboev",
-                    sellerPhone = "+992917001234",
+                    title = null,
+                    senderName = "Aziz Boboev",
+                    senderPhone = "+992917001234",
                     receiverName = "Shahlo Yusupova",
                     receiverPhone = "+992985009876",
                     imageUrl = "",

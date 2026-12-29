@@ -6,8 +6,9 @@ import kotlinx.serialization.Serializable
 data class ParcelResponse(
     val id: String,
     val trackingCode: String,
-    val sellerName: String,
-    val sellerPhone: String,
+    val title: String? = null,
+    val senderName: String,
+    val senderPhone: String,
     val receiverName: String,
     val receiverPhone: String,
     val imageUrl: String,
@@ -43,12 +44,11 @@ data class ParcelStatsResponse(
 
 @Serializable
 data class SmsLogResponse(
-    val id: String,
-    val parcelId: String,
+    val id: Long,
     val recipientPhone: String,
-    val type: String,
+    val smsType: String,
     val status: String,
-    val message: String,
+    val retryCount: Int = 0,
     val createdAt: String,
 )
 

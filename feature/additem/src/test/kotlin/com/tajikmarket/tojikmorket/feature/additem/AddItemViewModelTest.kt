@@ -27,13 +27,13 @@ class AddItemViewModelTest {
 
             viewModel.uiState.test {
                 expectMostRecentItem()
-                viewModel.onSellerPhoneChanged("123")
+                viewModel.onSenderPhoneChanged("123")
                 viewModel.onSubmit()
                 val state = expectMostRecentItem()
 
                 assertTrue(state.photoError)
-                assertEquals(AddItemFieldError.REQUIRED, state.sellerNameError)
-                assertEquals(AddItemFieldError.INVALID_PHONE, state.sellerPhoneError)
+                assertEquals(AddItemFieldError.REQUIRED, state.senderNameError)
+                assertEquals(AddItemFieldError.INVALID_PHONE, state.senderPhoneError)
                 assertEquals(AddItemFieldError.REQUIRED, state.receiverNameError)
                 assertEquals(AddItemFieldError.REQUIRED, state.receiverPhoneError)
                 assertTrue(parcelRepo.recordedIdempotencyKeys.isEmpty())
@@ -122,8 +122,9 @@ class AddItemViewModelTest {
 
     private fun fillValidForm(viewModel: AddItemViewModel) {
         viewModel.onPhotoSelected("file:///tmp/photo.jpg")
-        viewModel.onSellerNameChanged("Farrukh Rahimov")
-        viewModel.onSellerPhoneChanged("+992901234567")
+        viewModel.onTitleChanged("MacBook Air")
+        viewModel.onSenderNameChanged("Farrukh Rahimov")
+        viewModel.onSenderPhoneChanged("+992901234567")
         viewModel.onReceiverNameChanged("Madina Saidova")
         viewModel.onReceiverPhoneChanged("935551122")
     }

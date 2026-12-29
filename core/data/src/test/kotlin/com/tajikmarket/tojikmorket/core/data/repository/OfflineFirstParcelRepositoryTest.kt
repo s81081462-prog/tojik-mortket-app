@@ -92,9 +92,10 @@ class OfflineFirstParcelRepositoryTest {
                 val createResult =
                     repository.createParcel(
                         idempotencyKey = "idem-1",
-                        sellerName = "Seller",
-                        sellerPhone = "+992900000010",
-                        receiverName = "Buyer",
+                        title = "MacBook Air",
+                        senderName = "Sender",
+                        senderPhone = "+992900000010",
+                        receiverName = "Receiver",
                         receiverPhone = "+992900000020",
                         notes = null,
                         imageFile = tempFile,
@@ -144,8 +145,9 @@ class OfflineFirstParcelRepositoryTest {
                     ParcelEntity(
                         id = dto.id,
                         trackingCode = dto.trackingCode,
-                        sellerName = dto.sellerName,
-                        sellerPhone = dto.sellerPhone,
+                        title = dto.title,
+                        senderName = dto.senderName,
+                        senderPhone = dto.senderPhone,
                         receiverName = dto.receiverName,
                         receiverPhone = dto.receiverPhone,
                         imageUrl = dto.imageUrl,
@@ -186,8 +188,9 @@ class OfflineFirstParcelRepositoryTest {
         ParcelResponse(
             id = id,
             trackingCode = "PK-$id",
-            sellerName = "Seller",
-            sellerPhone = "+992900000010",
+            title = "Test Item",
+            senderName = "Sender",
+            senderPhone = "+992900000010",
             receiverName = "Receiver",
             receiverPhone = "+992900000020",
             imageUrl = "http://10.0.2.2:8080/uploads/$id.jpg",
@@ -349,8 +352,9 @@ private class StubNetworkDataSource : TojikMorketNetworkDataSource {
 
     override suspend fun createParcel(
         idempotencyKey: String,
-        sellerName: String,
-        sellerPhone: String,
+        title: String?,
+        senderName: String,
+        senderPhone: String,
         receiverName: String,
         receiverPhone: String,
         notes: String?,

@@ -36,7 +36,7 @@ class MainActivityViewModel
     constructor(
         private val authRepository: AuthRepository,
         themeRepository: ThemeRepository,
-        private val languageRepository: LanguageRepository,
+        languageRepository: LanguageRepository,
     ) : ViewModel() {
         private var profileRefreshedForCurrentSession = false
         private val showSplash = MutableStateFlow(true)
@@ -68,12 +68,6 @@ class MainActivityViewModel
                 started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
                 initialValue = MainActivityUiState.Loading,
             )
-
-        fun onLanguageSelected(language: AppLanguage) {
-            viewModelScope.launch {
-                languageRepository.setAppLanguage(language)
-            }
-        }
 
         fun onSplashFinished() {
             showSplash.value = false

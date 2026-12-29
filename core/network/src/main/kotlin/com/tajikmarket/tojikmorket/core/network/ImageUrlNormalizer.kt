@@ -1,21 +1,25 @@
 package com.tajikmarket.tojikmorket.core.network
 
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+
 object ImageUrlNormalizer {
-    private const val LOCALHOST_PREFIX = "http://localhost:"
-    private const val LOOPBACK_PREFIX = "http://127.0.0.1:"
-    private const val EMULATOR_HOST_PREFIX = "http://10.0.2.2:"
+    private val LOOPBACK_HOSTS = setOf("localhost", "127.0.0.1", "0.0.0.0")
 
     fun normalize(
         url: String,
         rewriteLocalhost: Boolean = BuildConfig.REWRITE_LOCALHOST_IMAGES,
+        apiBaseUrl: String = BuildConfig.API_BASE_URL,
     ): String {
-        if (!rewriteLocalhost) {
-            return url
-        }
-        return when {
-            url.startsWith(LOCALHOST_PREFIX) -> url.replaceFirst(LOCALHOST_PREFIX, EMULATOR_HOST_PREFIX)
-            url.startsWith(LOOPBACK_PREFIX) -> url.replaceFirst(LOOPBACK_PREFIX, EMULATOR_HOST_PREFIX)
-            else -> url
+        val parsedUrl = url.takeIf { rewriteLocalhost }?.toHttpUrlOrNull()
+        val targetHost = apiBaseUrl.toHttpUrlOrNull()?.host
+        return if (parsedUrl != null && targetHost != null && parsedUrl.host in LOOPBACK_HOSTS) {
+            parsedUrl
+                .newBuilder()
+                .host(targetHost)
+                .build()
+                .toString()
+        } else {
+            url
         }
     }
 }

@@ -4,11 +4,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.tajikmarket.tojikmorket.core.common.validation.TajikistanPhoneValidator
 import com.tajikmarket.tojikmorket.core.data.repository.AuthRepository
+import com.tajikmarket.tojikmorket.core.data.repository.LanguageRepository
+import com.tajikmarket.tojikmorket.core.model.AppLanguage
 import com.tajikmarket.tojikmorket.core.model.AppResult
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -21,11 +24,14 @@ class LoginViewModel
     @Inject
     constructor(
         private val authRepository: AuthRepository,
+        private val languageRepository: LanguageRepository,
     ) : ViewModel() {
         private val _uiState = MutableStateFlow(LoginUiState())
 
         val uiState: StateFlow<LoginUiState> =
-            _uiState.stateIn(
+            combine(_uiState, languageRepository.appLanguageFlow) { state, appLanguage ->
+                state.copy(appLanguage = appLanguage)
+            }.stateIn(
                 scope = viewModelScope,
                 started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
                 initialValue = LoginUiState(),
@@ -53,6 +59,12 @@ class LoginViewModel
 
         fun onTogglePasswordVisibility() {
             _uiState.update { it.copy(isPasswordVisible = !it.isPasswordVisible) }
+        }
+
+        fun onLanguageSelected(language: AppLanguage) {
+            viewModelScope.launch {
+                languageRepository.setAppLanguage(language)
+            }
         }
 
         fun onSubmit() {

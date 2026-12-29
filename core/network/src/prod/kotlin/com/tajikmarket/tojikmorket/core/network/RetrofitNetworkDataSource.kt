@@ -82,8 +82,9 @@ internal class RetrofitNetworkDataSource
 
         override suspend fun createParcel(
             idempotencyKey: String,
-            sellerName: String,
-            sellerPhone: String,
+            title: String?,
+            senderName: String,
+            senderPhone: String,
             receiverName: String,
             receiverPhone: String,
             notes: String?,
@@ -98,8 +99,9 @@ internal class RetrofitNetworkDataSource
             return safeCall {
                 api.createParcel(
                     idempotencyKey = idempotencyKey,
-                    sellerName = sellerName.toTextBody(),
-                    sellerPhone = sellerPhone.toTextBody(),
+                    title = title?.takeIf { it.isNotBlank() }?.toTextBody(),
+                    senderName = senderName.toTextBody(),
+                    senderPhone = senderPhone.toTextBody(),
                     receiverName = receiverName.toTextBody(),
                     receiverPhone = receiverPhone.toTextBody(),
                     notes = notes?.takeIf { it.isNotBlank() }?.toTextBody(),

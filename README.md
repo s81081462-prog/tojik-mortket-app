@@ -42,7 +42,7 @@ Uses `DemoNetworkDataSource` with realistic Tajikistan fixtures (1-day, 3-day, 5
 ```
 
 ### 2. Local Backend `prodDebug` (Ktor + Docker Compose)
-Points to `http://10.0.2.2:8080/` (Android Emulator → host machine). Cleartext traffic is permitted **only** in debug builds via `app/src/debug/res/xml/network_security_config.xml`. Debug builds also rewrite `http://localhost:` / `http://127.0.0.1:` image URLs returned by the backend to `http://10.0.2.2:` so Coil loads `/uploads/*` images seamlessly on the emulator.
+Reads `TOJIK_DEBUG_API_BASE_URL` from `gradle.properties` (defaults to `http://10.0.2.2:8080/` for Android Emulator; set to your machine's LAN IP such as `http://192.168.1.3:8080/` for a physical device on the same Wi-Fi, or override via `-PTOJIK_DEBUG_API_BASE_URL=...`). Cleartext traffic is permitted **only** in debug builds via `app/src/debug/res/xml/network_security_config.xml`. Debug builds dynamically rewrite `localhost`, `127.0.0.1`, and `0.0.0.0` image URLs returned by the backend to the configured `API_BASE_URL` host so Coil loads `/uploads/*` images seamlessly on both emulators and physical phones.
 
 ```bash
 ./gradlew :app:assembleProdDebug

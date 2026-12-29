@@ -3,8 +3,9 @@ package com.tajikmarket.tojikmorket.core.model
 data class Parcel(
     val id: String,
     val trackingCode: String,
-    val sellerName: String,
-    val sellerPhone: String,
+    val title: String? = null,
+    val senderName: String,
+    val senderPhone: String,
     val receiverName: String,
     val receiverPhone: String,
     val imageUrl: String,
