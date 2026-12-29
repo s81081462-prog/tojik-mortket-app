@@ -2,17 +2,11 @@
 
 package com.tajikmarket.tojikmorket.core.ui
 
+import android.content.Context
 import android.content.res.Configuration
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibilityScope
-import androidx.compose.animation.BoundsTransform
-import androidx.compose.animation.SharedTransitionLayout
-import androidx.compose.animation.SharedTransitionScope
-import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -30,44 +24,58 @@ import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.Phone
 import androidx.compose.material3.Button
-import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
+import coil3.size.Precision
 import com.tajikmarket.tojikmorket.core.common.format.StorageCostFormatter
+import com.tajikmarket.tojikmorket.core.designsystem.theme.LocalAppLanguage
 import com.tajikmarket.tojikmorket.core.designsystem.theme.TojikMorketTheme
 import com.tajikmarket.tojikmorket.core.model.Parcel
 import com.tajikmarket.tojikmorket.core.model.ParcelStatus
 
-private const val COLLAPSED_ROTATION = 0f
+private const val COLLAPSED_PROGRESS = 0f
+private const val EXPANDED_PROGRESS = 1f
 private const val EXPANDED_ROTATION = 180f
+private const val CARD_EXPAND_DURATION_MS = 240
+private const val DETAILS_FADE_START = 0.15f
+private const val DETAILS_FADE_RANGE = 0.85f
+private const val THUMB_SIZE_DP = 64
+private const val EXPANDED_PHOTO_HEIGHT_DP = 200
+private const val HEADER_GAP_DP = 12
+private const val DIVIDER_GAP_DP = 14
+private const val DETAILS_SLOT_INDEX = 4
+private const val PARCEL_IMAGE_DECODE_WIDTH = 720
+private const val PARCEL_IMAGE_DECODE_HEIGHT = 480
 
-private data class ParcelPhotoSharedKey(
-    val parcelId: String,
-)
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ExpandableParcelCard(
     parcel: Parcel,
@@ -77,190 +85,261 @@ fun ExpandableParcelCard(
     onCallPhone: (String) -> Unit,
     onDeliverClick: () -> Unit,
     modifier: Modifier = Modifier,
+    context: Context = LocalContext.current,
+    languageTag: String = LocalAppLanguage.current.languageTag,
 ) {
-    val defaultEffects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
-    val fastEffects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
-    val spatialSizeSpec = MaterialTheme.motionScheme.defaultSpatialSpec<IntSize>()
-    val spatialRectSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Rect>()
-    val boundsTransform = BoundsTransform { _, _ -> spatialRectSpec }
+    val expandProgress =
+        animateFloatAsState(
+            targetValue = if (expanded) EXPANDED_PROGRESS else COLLAPSED_PROGRESS,
+            animationSpec = tween(durationMillis = CARD_EXPAND_DURATION_MS, easing = FastOutSlowInEasing),
+            label = "card_expand_progress",
+        )
+    val showDetails by remember(expanded) {
+        derivedStateOf { expanded || expandProgress.value > COLLAPSED_PROGRESS }
+    }
 
-    ElevatedCard(
+    Card(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
     ) {
-        SharedTransitionLayout {
-            AnimatedContent(
-                targetState = expanded,
-                transitionSpec = {
-                    (fadeIn(defaultEffects) togetherWith fadeOut(fastEffects))
-                        .using(SizeTransform(clip = true) { _, _ -> spatialSizeSpec })
-                },
-                label = "parcel_card_expand",
-            ) { isExpanded ->
-                if (!isExpanded) {
-                    CollapsedParcelCardContent(
-                        parcel = parcel,
-                        sharedTransitionScope = this@SharedTransitionLayout,
-                        animatedVisibilityScope = this@AnimatedContent,
-                        boundsTransform = boundsTransform,
-                        onToggleExpand = onToggleExpand,
-                    )
-                } else {
-                    ExpandedParcelCardContent(
-                        parcel = parcel,
-                        sharedTransitionScope = this@SharedTransitionLayout,
-                        animatedVisibilityScope = this@AnimatedContent,
-                        boundsTransform = boundsTransform,
-                        onToggleExpand = onToggleExpand,
-                        onPhotoClick = onPhotoClick,
-                        onCallPhone = onCallPhone,
-                        onDeliverClick = onDeliverClick,
-                    )
-                }
-            }
-        }
+        ExpandableParcelCardLayout(
+            parcel = parcel,
+            expanded = expanded,
+            showDetails = showDetails,
+            context = context,
+            languageTag = languageTag,
+            progressProvider = { expandProgress.value },
+            onToggleExpand = onToggleExpand,
+            onPhotoClick = onPhotoClick,
+            onCallPhone = onCallPhone,
+            onDeliverClick = onDeliverClick,
+        )
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun CollapsedParcelCardContent(
+private fun ExpandableParcelCardLayout(
     parcel: Parcel,
-    sharedTransitionScope: SharedTransitionScope,
-    animatedVisibilityScope: AnimatedVisibilityScope,
-    boundsTransform: BoundsTransform,
-    onToggleExpand: () -> Unit,
-) {
-    val rotation by animateFloatAsState(
-        targetValue = COLLAPSED_ROTATION,
-        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
-        label = "expand_chevron",
-    )
-    with(sharedTransitionScope) {
-        Row(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .clickable(onClick = onToggleExpand)
-                    .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            ParcelImageBox(
-                imageUrl = parcel.imageUrl,
-                trackingCode = parcel.trackingCode,
-                modifier =
-                    Modifier
-                        .sharedElement(
-                            sharedContentState = rememberSharedContentState(key = ParcelPhotoSharedKey(parcel.id)),
-                            animatedVisibilityScope = animatedVisibilityScope,
-                            boundsTransform = boundsTransform,
-                        ).size(64.dp)
-                        .clip(MaterialTheme.shapes.medium),
-            )
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                CollapsedParcelTitle(title = parcel.title, trackingCode = parcel.trackingCode)
-                Text(
-                    text = parcel.receiverName,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                StorageCostBadge(storageDays = parcel.storageDays)
-            }
-            ExpandChevronIcon(rotation = rotation, expanded = false)
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun ExpandedParcelCardContent(
-    parcel: Parcel,
-    sharedTransitionScope: SharedTransitionScope,
-    animatedVisibilityScope: AnimatedVisibilityScope,
-    boundsTransform: BoundsTransform,
+    expanded: Boolean,
+    showDetails: Boolean,
+    context: Context,
+    languageTag: String,
+    progressProvider: () -> Float,
     onToggleExpand: () -> Unit,
     onPhotoClick: (String) -> Unit,
     onCallPhone: (String) -> Unit,
     onDeliverClick: () -> Unit,
 ) {
-    val rotation by animateFloatAsState(
-        targetValue = EXPANDED_ROTATION,
-        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
-        label = "expand_chevron",
-    )
-    with(sharedTransitionScope) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            ExpandedCardHeader(
-                parcel = parcel,
-                rotation = rotation,
-                onClick = onToggleExpand,
+    val imageClick =
+        if (expanded && parcel.imageUrl.isNotBlank()) {
+            { onPhotoClick(parcel.imageUrl) }
+        } else {
+            onToggleExpand
+        }
+
+    Layout(
+        content = {
+            ParcelImageBox(
+                imageUrl = parcel.imageUrl,
+                trackingCode = parcel.trackingCode,
+                context = context,
+                modifier = Modifier.clip(MaterialTheme.shapes.medium).clickable(onClick = imageClick),
             )
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                HorizontalDivider()
-                ParcelImageBox(
-                    imageUrl = parcel.imageUrl,
-                    trackingCode = parcel.trackingCode,
-                    modifier =
-                        Modifier
-                            .sharedElement(
-                                sharedContentState = rememberSharedContentState(key = ParcelPhotoSharedKey(parcel.id)),
-                                animatedVisibilityScope = animatedVisibilityScope,
-                                boundsTransform = boundsTransform,
-                            ).fillMaxWidth()
-                            .height(200.dp)
-                            .clip(MaterialTheme.shapes.medium)
-                            .clickable(enabled = parcel.imageUrl.isNotBlank()) {
-                                onPhotoClick(parcel.imageUrl)
-                            },
-                )
-                ExpandedParcelDetails(
+            ParcelCardHeaderText(
+                parcel = parcel,
+                expanded = expanded,
+                onToggleExpand = onToggleExpand,
+            )
+            ExpandChevronIcon(
+                rotationProvider = { progressProvider() * EXPANDED_ROTATION },
+                expanded = expanded,
+                modifier = Modifier.clickable(onClick = onToggleExpand),
+            )
+            HorizontalDivider(modifier = Modifier.graphicsLayer { alpha = progressProvider() })
+            if (showDetails) {
+                ExpandableDetailsSlot(
                     parcel = parcel,
+                    languageTag = languageTag,
+                    progressProvider = progressProvider,
                     onCallPhone = onCallPhone,
                     onDeliverClick = onDeliverClick,
                 )
             }
+        },
+        modifier = Modifier.fillMaxWidth().clipToBounds().padding(16.dp),
+    ) { measurables, constraints ->
+        val sizes =
+            CardMorphSizes(
+                contentWidth = constraints.maxWidth,
+                thumbPx = THUMB_SIZE_DP.dp.roundToPx().coerceAtMost(constraints.maxWidth),
+                expandedPhotoHeightPx = EXPANDED_PHOTO_HEIGHT_DP.dp.roundToPx(),
+                gapPx = HEADER_GAP_DP.dp.roundToPx(),
+                dividerGapPx = DIVIDER_GAP_DP.dp.roundToPx(),
+            )
+        val progress = progressProvider().coerceIn(COLLAPSED_PROGRESS, EXPANDED_PROGRESS)
+        val measured = measureCardMorph(measurables, expanded, progress, sizes)
+        val placement = computeCardMorphPlacement(measured, progress, sizes)
+        layout(sizes.contentWidth, placement.totalHeight) {
+            measured.headerText.placeRelative(x = placement.headerTextX, y = placement.headerTextY)
+            measured.chevron.placeRelative(x = placement.chevronX, y = placement.chevronY)
+            measured.divider.placeRelative(x = 0, y = placement.dividerY)
+            measured.photo.placeRelative(x = 0, y = placement.photoY)
+            measured.details?.placeRelative(x = 0, y = placement.detailsY)
         }
     }
 }
 
 @Composable
-private fun ExpandedCardHeader(
+private fun ExpandableDetailsSlot(
     parcel: Parcel,
-    rotation: Float,
-    onClick: () -> Unit,
+    languageTag: String,
+    progressProvider: () -> Float,
+    onCallPhone: (String) -> Unit,
+    onDeliverClick: () -> Unit,
 ) {
-    Row(
+    Column(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .clickable(onClick = onClick)
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                .graphicsLayer {
+                    alpha =
+                        ((progressProvider() - DETAILS_FADE_START) / DETAILS_FADE_RANGE)
+                            .coerceIn(COLLAPSED_PROGRESS, EXPANDED_PROGRESS)
+                },
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            CollapsedParcelTitle(title = parcel.title, trackingCode = parcel.trackingCode)
-            StorageCostBadge(storageDays = parcel.storageDays)
+        ExpandedParcelDetails(
+            parcel = parcel,
+            languageTag = languageTag,
+            onCallPhone = onCallPhone,
+            onDeliverClick = onDeliverClick,
+        )
+    }
+}
+
+private data class CardMorphSizes(
+    val contentWidth: Int,
+    val thumbPx: Int,
+    val expandedPhotoHeightPx: Int,
+    val gapPx: Int,
+    val dividerGapPx: Int,
+)
+
+private data class MeasuredCardMorph(
+    val photo: Placeable,
+    val headerText: Placeable,
+    val chevron: Placeable,
+    val divider: Placeable,
+    val details: Placeable?,
+)
+
+private data class CardMorphPlacement(
+    val totalHeight: Int,
+    val headerTextX: Int,
+    val headerTextY: Int,
+    val chevronX: Int,
+    val chevronY: Int,
+    val dividerY: Int,
+    val photoY: Int,
+    val detailsY: Int,
+)
+
+private fun measureCardMorph(
+    measurables: List<Measurable>,
+    expanded: Boolean,
+    progress: Float,
+    sizes: CardMorphSizes,
+): MeasuredCardMorph {
+    val chevron = measurables[2].measure(Constraints())
+    val targetHeaderWidth =
+        if (expanded) {
+            sizes.contentWidth - chevron.width - sizes.gapPx
+        } else {
+            sizes.contentWidth - sizes.thumbPx - sizes.gapPx - chevron.width - sizes.gapPx
+        }.coerceAtLeast(0)
+    val headerText =
+        measurables[1].measure(
+            Constraints(minWidth = targetHeaderWidth, maxWidth = targetHeaderWidth),
+        )
+    val photoWidth = lerp(sizes.thumbPx, sizes.contentWidth, progress).coerceAtLeast(0)
+    val photoHeight = lerp(sizes.thumbPx, sizes.expandedPhotoHeightPx, progress).coerceAtLeast(0)
+    val photo = measurables[0].measure(Constraints.fixed(photoWidth, photoHeight))
+    val divider = measurables[3].measure(Constraints(minWidth = sizes.contentWidth, maxWidth = sizes.contentWidth))
+    val details =
+        measurables.getOrNull(DETAILS_SLOT_INDEX)?.measure(
+            Constraints(minWidth = sizes.contentWidth, maxWidth = sizes.contentWidth),
+        )
+    return MeasuredCardMorph(photo, headerText, chevron, divider, details)
+}
+
+private fun computeCardMorphPlacement(
+    measured: MeasuredCardMorph,
+    progress: Float,
+    sizes: CardMorphSizes,
+): CardMorphPlacement {
+    val collapsedHeight = maxOf(sizes.thumbPx, measured.headerText.height, measured.chevron.height)
+    val headerRowHeight = maxOf(measured.headerText.height, measured.chevron.height)
+    val expandedTopHeight = headerRowHeight + sizes.dividerGapPx + sizes.expandedPhotoHeightPx
+    val detailsExtra = measured.details?.let { sizes.gapPx + it.height } ?: 0
+    val totalHeight = lerp(collapsedHeight, expandedTopHeight + detailsExtra, progress)
+    val headerTextX = lerp(sizes.thumbPx + sizes.gapPx, 0, progress).coerceIn(0, sizes.contentWidth)
+    val headerTextY =
+        lerp(
+            (collapsedHeight - measured.headerText.height) / 2,
+            (headerRowHeight - measured.headerText.height) / 2,
+            progress,
+        )
+    val chevronX = (sizes.contentWidth - measured.chevron.width).coerceAtLeast(0)
+    val chevronY =
+        lerp(
+            (collapsedHeight - measured.chevron.height) / 2,
+            (headerRowHeight - measured.chevron.height) / 2,
+            progress,
+        )
+    val photoY = lerp((collapsedHeight - sizes.thumbPx) / 2, headerRowHeight + sizes.dividerGapPx, progress)
+    val dividerY = headerRowHeight + (sizes.dividerGapPx / 2)
+    val detailsY = photoY + measured.photo.height + sizes.gapPx
+    return CardMorphPlacement(
+        totalHeight = totalHeight,
+        headerTextX = headerTextX,
+        headerTextY = headerTextY,
+        chevronX = chevronX,
+        chevronY = chevronY,
+        dividerY = dividerY,
+        photoY = photoY,
+        detailsY = detailsY,
+    )
+}
+
+@Composable
+private fun ParcelCardHeaderText(
+    parcel: Parcel,
+    expanded: Boolean,
+    onToggleExpand: () -> Unit,
+) {
+    Column(
+        modifier = Modifier.clickable(onClick = onToggleExpand),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        CollapsedParcelTitle(title = parcel.title, trackingCode = parcel.trackingCode)
+        if (!expanded) {
+            Text(
+                text = parcel.receiverName,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
-        ExpandChevronIcon(rotation = rotation, expanded = true)
+        StorageCostBadge(storageDays = parcel.storageDays)
     }
 }
 
 @Composable
 private fun ExpandedParcelDetails(
     parcel: Parcel,
+    languageTag: String,
     onCallPhone: (String) -> Unit,
     onDeliverClick: () -> Unit,
 ) {
@@ -276,7 +355,7 @@ private fun ExpandedParcelDetails(
         phone = parcel.receiverPhone,
         onCallPhone = onCallPhone,
     )
-    ParcelEventTimeline(parcel = parcel)
+    ParcelEventTimeline(parcel = parcel, languageTag = languageTag)
     parcel.notes?.takeIf { it.isNotBlank() }?.let { notes ->
         ParcelNotesBlock(notes = notes)
     }
@@ -289,8 +368,9 @@ private fun ExpandedParcelDetails(
 
 @Composable
 private fun ExpandChevronIcon(
-    rotation: Float,
+    rotationProvider: () -> Float,
     expanded: Boolean,
+    modifier: Modifier = Modifier,
 ) {
     val expandDesc =
         if (expanded) {
@@ -301,7 +381,7 @@ private fun ExpandChevronIcon(
     Icon(
         imageVector = Icons.Rounded.ExpandMore,
         contentDescription = expandDesc,
-        modifier = Modifier.graphicsLayer { rotationZ = rotation },
+        modifier = modifier.graphicsLayer { rotationZ = rotationProvider() },
         tint = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }
@@ -354,6 +434,7 @@ private fun DeliveredActionButton(onClick: () -> Unit) {
 private fun ParcelImageBox(
     imageUrl: String,
     trackingCode: String,
+    context: Context,
     modifier: Modifier = Modifier,
 ) {
     Box(
@@ -361,14 +442,18 @@ private fun ParcelImageBox(
         contentAlignment = Alignment.Center,
     ) {
         if (imageUrl.isNotBlank()) {
-            val context = LocalContext.current
-            AsyncImage(
-                model =
+            val imageRequest =
+                remember(imageUrl, context) {
                     ImageRequest
                         .Builder(context)
                         .data(imageUrl)
-                        .crossfade(true)
-                        .build(),
+                        .size(PARCEL_IMAGE_DECODE_WIDTH, PARCEL_IMAGE_DECODE_HEIGHT)
+                        .precision(Precision.INEXACT)
+                        .crossfade(false)
+                        .build()
+                }
+            AsyncImage(
+                model = imageRequest,
                 contentDescription = stringResource(R.string.ui_parcel_photo_desc, trackingCode),
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.matchParentSize(),
@@ -452,7 +537,10 @@ private fun ParcelNotesBlock(notes: String) {
 
 @Composable
 private fun StorageCostSummaryCard(parcel: Parcel) {
-    val totalCost = StorageCostFormatter.formatCost(parcel.totalStorageCost, parcel.currency)
+    val totalCost =
+        remember(parcel.totalStorageCost, parcel.currency) {
+            StorageCostFormatter.formatCost(parcel.totalStorageCost, parcel.currency)
+        }
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,

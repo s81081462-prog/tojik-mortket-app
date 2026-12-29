@@ -103,6 +103,10 @@ class HomeViewModel
             }
         }
 
+        fun onCollapseExpandedParcel() {
+            localState.update { it.copy(expandedParcelId = null) }
+        }
+
         fun onRefresh() {
             if (localState.value.isRefreshing) {
                 return

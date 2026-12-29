@@ -6,14 +6,10 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
@@ -45,14 +41,11 @@ import com.tajikmarket.tojikmorket.feature.home.navigation.ADDED_TRACKING_CODE_K
 import com.tajikmarket.tojikmorket.feature.home.navigation.HomeNavRoute
 import com.tajikmarket.tojikmorket.feature.home.navigation.homeScreen
 import com.tajikmarket.tojikmorket.feature.home.navigation.navigateToHome
-import com.tajikmarket.tojikmorket.splash.SplashScreen
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 
-private const val SPLASH_ENTER_SCALE = 0.96f
-private const val SPLASH_EXIT_SCALE = 1.04f
 private const val NAV_ENTER_SLIDE_DIVISOR = 8
 private const val NAV_EXIT_SLIDE_DIVISOR = 10
 
@@ -87,10 +80,7 @@ class MainActivity : ComponentActivity() {
                 UpdateEdgeToEdge(darkTheme = darkTheme)
                 ProvideAppLanguage(language = state.appLanguage) {
                     TojikMorketTheme(darkTheme = darkTheme) {
-                        SplashToContentHost(
-                            state = state,
-                            onSplashFinished = viewModel::onSplashFinished,
-                        )
+                        TojikMorketAppNavHost(isAuthenticated = state.isAuthenticated)
                     }
                 }
             }
@@ -113,35 +103,6 @@ class MainActivity : ComponentActivity() {
                     ) { darkTheme },
             )
             onDispose {}
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun SplashToContentHost(
-    state: MainActivityUiState.Success,
-    onSplashFinished: () -> Unit,
-) {
-    val defaultEffects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
-    val fastEffects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
-    val defaultSpatial = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
-    val fastSpatial = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
-
-    AnimatedContent(
-        targetState = state.showSplash,
-        transitionSpec = {
-            (fadeIn(defaultEffects) + scaleIn(initialScale = SPLASH_ENTER_SCALE, animationSpec = defaultSpatial))
-                .togetherWith(
-                    fadeOut(fastEffects) + scaleOut(targetScale = SPLASH_EXIT_SCALE, animationSpec = fastSpatial),
-                )
-        },
-        label = "splash_to_content",
-    ) { showSplash ->
-        if (showSplash) {
-            SplashScreen(onFinished = onSplashFinished)
-        } else {
-            TojikMorketAppNavHost(isAuthenticated = state.isAuthenticated)
         }
     }
 }

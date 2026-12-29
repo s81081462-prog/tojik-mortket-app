@@ -43,6 +43,21 @@ class HomeViewModelTest {
         }
 
     @Test
+    fun collapseExpandedParcelClearsExpandedParcelId() =
+        runTest {
+            val viewModel = createViewModel()
+            viewModel.uiState.test {
+                expectMostRecentItem()
+                viewModel.onToggleExpand(TestFixtures.activeParcel3Days.id)
+                assertEquals(TestFixtures.activeParcel3Days.id, expectMostRecentItem().expandedParcelId)
+
+                viewModel.onCollapseExpandedParcel()
+                assertNull(expectMostRecentItem().expandedParcelId)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
     fun selectsThemeModeViaThemeRepository() =
         runTest {
             val themeRepo = FakeThemeRepository(ThemeMode.LIGHT)

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -17,8 +18,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -34,15 +38,25 @@ private const val MAX_VISIBLE_DAY_DOTS = 7
 private const val TIMELINE_TRACK_WIDTH_DP = 20
 private const val ENDPOINT_DOT_SIZE_DP = 10
 private const val DAY_DOT_SIZE_DP = 5
+private const val DAY_SEGMENT_HEIGHT_DP = 6
+private const val DAY_CONNECTOR_STROKE_DP = 2
 private const val DAY_DOT_ALPHA = 0.45f
 
 @Composable
 fun ParcelEventTimeline(
     parcel: Parcel,
     modifier: Modifier = Modifier,
+    languageTag: String = LocalAppLanguage.current.languageTag,
 ) {
-    val languageTag = LocalAppLanguage.current.languageTag
     val isDelivered = parcel.status == ParcelStatus.DELIVERED && !parcel.deliveredAt.isNullOrBlank()
+    val createdDateText =
+        remember(parcel.createdAt, languageTag) {
+            IsoDateFormatter.format(parcel.createdAt, languageTag = languageTag)
+        }
+    val deliveredDateText =
+        remember(parcel.deliveredAt, languageTag, isDelivered) {
+            if (isDelivered) IsoDateFormatter.format(parcel.deliveredAt.orEmpty(), languageTag = languageTag) else null
+        }
 
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -54,7 +68,7 @@ fun ParcelEventTimeline(
                 bulletColor = MaterialTheme.colorScheme.primary,
                 filled = true,
                 title = stringResource(R.string.ui_timeline_received),
-                dateText = IsoDateFormatter.format(parcel.createdAt, languageTag = languageTag),
+                dateText = createdDateText,
                 titleColor = MaterialTheme.colorScheme.onSurface,
             )
             TimelineDayDotsRail(storageDays = parcel.storageDays)
@@ -63,7 +77,7 @@ fun ParcelEventTimeline(
                     bulletColor = MaterialTheme.colorScheme.tertiary,
                     filled = true,
                     title = stringResource(R.string.ui_timeline_handed_over),
-                    dateText = IsoDateFormatter.format(parcel.deliveredAt.orEmpty(), languageTag = languageTag),
+                    dateText = deliveredDateText,
                     titleColor = MaterialTheme.colorScheme.onSurface,
                 )
             } else {
@@ -132,21 +146,38 @@ private fun TimelineDayDotsRail(storageDays: Int) {
     val extraDays = (storageDays - MAX_VISIBLE_DAY_DOTS).coerceAtLeast(0)
     val connectorColor = MaterialTheme.colorScheme.outlineVariant
     val dayDotColor = MaterialTheme.colorScheme.primary.copy(alpha = DAY_DOT_ALPHA)
+    val railHeight = ((visibleDays * (DAY_SEGMENT_HEIGHT_DP + DAY_DOT_SIZE_DP)) + DAY_SEGMENT_HEIGHT_DP).dp
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Column(
-            modifier = Modifier.width(TIMELINE_TRACK_WIDTH_DP.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            repeat(visibleDays) {
-                Box(modifier = Modifier.width(2.dp).height(6.dp).background(connectorColor))
-                Box(modifier = Modifier.size(DAY_DOT_SIZE_DP.dp).background(dayDotColor, CircleShape))
-            }
-            Box(modifier = Modifier.width(2.dp).height(6.dp).background(connectorColor))
-        }
+        Spacer(
+            modifier =
+                Modifier
+                    .width(TIMELINE_TRACK_WIDTH_DP.dp)
+                    .height(railHeight)
+                    .drawBehind {
+                        val centerX = size.width / 2f
+                        val segmentPx = DAY_SEGMENT_HEIGHT_DP.dp.toPx()
+                        val dotRadius = DAY_DOT_SIZE_DP.dp.toPx() / 2f
+                        val stepPx = segmentPx + (dotRadius * 2f)
+                        drawLine(
+                            color = connectorColor,
+                            start = Offset(centerX, 0f),
+                            end = Offset(centerX, size.height),
+                            strokeWidth = DAY_CONNECTOR_STROKE_DP.dp.toPx(),
+                        )
+                        repeat(visibleDays) { index ->
+                            val dotY = segmentPx + dotRadius + (index * stepPx)
+                            drawCircle(
+                                color = dayDotColor,
+                                radius = dotRadius,
+                                center = Offset(centerX, dotY),
+                            )
+                        }
+                    },
+        )
         if (extraDays > 0) {
             Text(
                 text = stringResource(R.string.ui_timeline_extra_days, extraDays),

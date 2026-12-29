@@ -34,7 +34,7 @@ class TojikMorketEndToEndTest {
 
     @Test
     fun loginLanguageSwitchSettingsSheetExpandDeliverAndOpenAddItemValidation() {
-        // 0. Wait for Splash Screen to auto-advance to Login (defaults to Tajik)
+        // 0. Wait for Login screen (defaults to Tajik)
         composeRule.waitUntil(UI_TIMEOUT_MS) {
             composeRule.onAllNodesWithText("Ворид шудан").fetchSemanticsNodes().isNotEmpty()
         }

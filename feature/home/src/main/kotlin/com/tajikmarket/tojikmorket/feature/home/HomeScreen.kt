@@ -2,10 +2,14 @@
 
 package com.tajikmarket.tojikmorket.feature.home
 
+import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -49,6 +53,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -59,10 +65,14 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import com.tajikmarket.tojikmorket.core.common.format.RelativeDateBucket
 import com.tajikmarket.tojikmorket.core.common.format.RelativeDateGrouper
 import com.tajikmarket.tojikmorket.core.designsystem.component.EmptyStateView
 import com.tajikmarket.tojikmorket.core.designsystem.component.TojikTopAppBar
+import com.tajikmarket.tojikmorket.core.designsystem.theme.LocalAppLanguage
 import com.tajikmarket.tojikmorket.core.designsystem.theme.TojikMorketTheme
 import com.tajikmarket.tojikmorket.core.model.AppLanguage
 import com.tajikmarket.tojikmorket.core.model.Parcel
@@ -72,9 +82,12 @@ import com.tajikmarket.tojikmorket.core.ui.DeliverConfirmationDialog
 import com.tajikmarket.tojikmorket.core.ui.ExpandableParcelCard
 import com.tajikmarket.tojikmorket.core.ui.FullscreenPhotoDialog
 import com.tajikmarket.tojikmorket.core.ui.OfflineBanner
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 private const val LOAD_MORE_THRESHOLD = 3
 private const val TAB_SLIDE_DIVISOR = 10
+private const val EXPAND_SCROLL_DURATION_MS = 260
+private const val MIN_SCROLL_FRACTION = 0.001f
 
 @Composable
 fun HomeRoute(
@@ -88,20 +101,18 @@ fun HomeRoute(
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
 
-    LaunchedEffect(addedTrackingCode) {
-        if (!addedTrackingCode.isNullOrBlank()) {
-            viewModel.onItemAdded(addedTrackingCode)
-            onAddedTrackingCodeConsumed()
-        }
-    }
-
-    val snackbarMessage = resolveSnackbarMessage(uiState.snackbarEvent)
-    LaunchedEffect(uiState.snackbarEvent) {
-        if (snackbarMessage != null) {
-            snackbarHostState.showSnackbar(snackbarMessage)
-            viewModel.onSnackbarConsumed()
-        }
-    }
+    HomeSideEffects(
+        addedTrackingCode = addedTrackingCode,
+        snackbarEvent = uiState.snackbarEvent,
+        snackbarHostState = snackbarHostState,
+        onItemAdded = viewModel::onItemAdded,
+        onAddedTrackingCodeConsumed = onAddedTrackingCodeConsumed,
+        onSnackbarConsumed = viewModel::onSnackbarConsumed,
+    )
+    ExpandedParcelBackHandler(
+        hasExpandedParcel = uiState.expandedParcelId != null,
+        onCollapse = viewModel::onCollapseExpandedParcel,
+    )
 
     val appVersion = remember(context) { resolveAppVersion(context) }
 
@@ -131,6 +142,44 @@ fun HomeRoute(
         onDismissDeliverDialog = viewModel::onDismissDeliverDialog,
         onLogout = viewModel::onLogout,
         modifier = modifier,
+    )
+}
+
+@Composable
+private fun HomeSideEffects(
+    addedTrackingCode: String?,
+    snackbarEvent: HomeSnackbarEvent?,
+    snackbarHostState: SnackbarHostState,
+    onItemAdded: (String) -> Unit,
+    onAddedTrackingCodeConsumed: () -> Unit,
+    onSnackbarConsumed: () -> Unit,
+) {
+    LaunchedEffect(addedTrackingCode) {
+        if (!addedTrackingCode.isNullOrBlank()) {
+            onItemAdded(addedTrackingCode)
+            onAddedTrackingCodeConsumed()
+        }
+    }
+
+    val snackbarMessage = resolveSnackbarMessage(snackbarEvent)
+    LaunchedEffect(snackbarEvent) {
+        if (snackbarMessage != null) {
+            snackbarHostState.showSnackbar(snackbarMessage)
+            onSnackbarConsumed()
+        }
+    }
+}
+
+@Composable
+private fun ExpandedParcelBackHandler(
+    hasExpandedParcel: Boolean,
+    onCollapse: () -> Unit,
+) {
+    val navigationState = rememberNavigationEventState(currentInfo = NavigationEventInfo.None)
+    NavigationBackHandler(
+        state = navigationState,
+        isBackEnabled = hasExpandedParcel,
+        onBackCompleted = onCollapse,
     )
 }
 
@@ -322,7 +371,6 @@ private fun HomeParcelList(
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun HomeTabPage(
     tab: HomeTab,
@@ -337,14 +385,26 @@ private fun HomeTabPage(
     onCallPhone: (String) -> Unit,
     onDeliverClick: (Parcel) -> Unit,
 ) {
-    val fastEffects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
-    val spatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
+    val context = LocalContext.current
+    val languageTag = LocalAppLanguage.current.languageTag
     val sections =
         remember(items, tab) {
             RelativeDateGrouper.groupByDate(items) { parcel ->
                 if (tab == HomeTab.HANDED_OVER) parcel.deliveredAt ?: parcel.updatedAt else parcel.createdAt
             }
         }
+
+    ScrollToExpandedParcelEffect(
+        expandedParcelId = expandedParcelId,
+        sections = sections,
+        listState = listState,
+    )
+    PaginationLoadMoreEffect(
+        listState = listState,
+        totalItemCount = items.size,
+        tab = tab,
+        onLoadMore = onLoadMore,
+    )
 
     if (items.isEmpty() && !isRefreshing) {
         HomeEmptyState(tab = tab)
@@ -359,11 +419,9 @@ private fun HomeTabPage(
                 ParcelSectionArgs(
                     tab = tab,
                     sections = sections,
-                    totalItemCount = items.size,
                     expandedParcelId = expandedParcelId,
-                    fastEffects = fastEffects,
-                    spatialSpec = spatialSpec,
-                    onLoadMore = onLoadMore,
+                    context = context,
+                    languageTag = languageTag,
                     onToggleExpand = onToggleExpand,
                     onPhotoClick = onPhotoClick,
                     onCallPhone = onCallPhone,
@@ -371,7 +429,7 @@ private fun HomeTabPage(
                 ),
             )
             if (isLoadingMore) {
-                item(key = "loading_more") {
+                item(key = "loading_more", contentType = "loading_more") {
                     Column(
                         modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -384,14 +442,99 @@ private fun HomeTabPage(
     }
 }
 
+@Composable
+private fun PaginationLoadMoreEffect(
+    listState: LazyListState,
+    totalItemCount: Int,
+    tab: HomeTab,
+    onLoadMore: () -> Unit,
+) {
+    val currentOnLoadMore by rememberUpdatedState(onLoadMore)
+    LaunchedEffect(listState, totalItemCount, tab) {
+        if (totalItemCount > 0) {
+            snapshotFlow {
+                val layoutInfo = listState.layoutInfo
+                val lastVisible = layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
+                layoutInfo.totalItemsCount > 0 && lastVisible >= layoutInfo.totalItemsCount - LOAD_MORE_THRESHOLD
+            }.distinctUntilChanged().collect { shouldLoad ->
+                if (shouldLoad) {
+                    currentOnLoadMore()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ScrollToExpandedParcelEffect(
+    expandedParcelId: String?,
+    sections: List<Pair<RelativeDateBucket, List<Parcel>>>,
+    listState: LazyListState,
+) {
+    val currentSections by rememberUpdatedState(sections)
+    LaunchedEffect(expandedParcelId) {
+        if (expandedParcelId != null) {
+            val targetIndex = findParcelLazyIndex(currentSections, expandedParcelId)
+            if (targetIndex >= 0) {
+                scrollCardSmoothlyToTop(listState, targetIndex)
+            }
+        }
+    }
+}
+
+private suspend fun scrollCardSmoothlyToTop(
+    listState: LazyListState,
+    targetIndex: Int,
+) {
+    val isVisible = listState.layoutInfo.visibleItemsInfo.any { it.index == targetIndex }
+    if (!isVisible) {
+        listState.animateScrollToItem(index = targetIndex)
+    } else {
+        var previousFraction = 0f
+        listState.scroll {
+            animate(
+                initialValue = 0f,
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = EXPAND_SCROLL_DURATION_MS, easing = FastOutSlowInEasing),
+            ) { fraction, _ ->
+                val itemInfo = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == targetIndex }
+                if (itemInfo != null && itemInfo.offset != 0) {
+                    val remaining = (1f - previousFraction).coerceAtLeast(MIN_SCROLL_FRACTION)
+                    val stepFraction = ((fraction - previousFraction) / remaining).coerceIn(0f, 1f)
+                    scrollBy(itemInfo.offset * stepFraction)
+                }
+                previousFraction = fraction
+            }
+        }
+    }
+}
+
+private fun findParcelLazyIndex(
+    sections: List<Pair<RelativeDateBucket, List<Parcel>>>,
+    parcelId: String,
+): Int {
+    var lazyIndex = 0
+    var targetIndex = -1
+    sections.forEach { (_, sectionParcels) ->
+        if (targetIndex < 0) {
+            lazyIndex += 1
+            val localIndex = sectionParcels.indexOfFirst { it.id == parcelId }
+            if (localIndex >= 0) {
+                targetIndex = lazyIndex + localIndex
+            } else {
+                lazyIndex += sectionParcels.size
+            }
+        }
+    }
+    return targetIndex
+}
+
 private data class ParcelSectionArgs(
     val tab: HomeTab,
     val sections: List<Pair<RelativeDateBucket, List<Parcel>>>,
-    val totalItemCount: Int,
     val expandedParcelId: String?,
-    val fastEffects: androidx.compose.animation.core.FiniteAnimationSpec<Float>,
-    val spatialSpec: androidx.compose.animation.core.FiniteAnimationSpec<IntOffset>,
-    val onLoadMore: () -> Unit,
+    val context: Context,
+    val languageTag: String,
     val onToggleExpand: (String) -> Unit,
     val onPhotoClick: (String) -> Unit,
     val onCallPhone: (String) -> Unit,
@@ -399,28 +542,34 @@ private data class ParcelSectionArgs(
 )
 
 private fun androidx.compose.foundation.lazy.LazyListScope.renderParcelSections(args: ParcelSectionArgs) {
-    var flatIndex = 0
+    val expandedParcelId = args.expandedParcelId
+    val context = args.context
+    val languageTag = args.languageTag
+    val onToggleExpand = args.onToggleExpand
+    val onPhotoClick = args.onPhotoClick
+    val onCallPhone = args.onCallPhone
+    val onDeliverClick = args.onDeliverClick
     args.sections.forEach { (bucket, sectionParcels) ->
-        item(key = "date_header_${args.tab.name}_${bucket.key}") {
-            DateSectionHeader(
-                bucket = bucket,
-                modifier = Modifier.animateItem(args.fastEffects, args.spatialSpec, args.fastEffects),
-            )
+        item(
+            key = "date_header_${args.tab.name}_${bucket.key}",
+            contentType = "date_header",
+        ) {
+            DateSectionHeader(bucket = bucket)
         }
-        val sectionStartIndex = flatIndex
-        flatIndex += sectionParcels.size
-        itemsIndexed(items = sectionParcels, key = { _, parcel -> parcel.id }) { idx, parcel ->
-            if (sectionStartIndex + idx >= args.totalItemCount - LOAD_MORE_THRESHOLD) {
-                LaunchedEffect(args.totalItemCount, args.tab) { args.onLoadMore() }
-            }
+        itemsIndexed(
+            items = sectionParcels,
+            key = { _, parcel -> parcel.id },
+            contentType = { _, _ -> "parcel_card" },
+        ) { _, parcel ->
             ExpandableParcelCard(
                 parcel = parcel,
-                expanded = args.expandedParcelId == parcel.id,
-                onToggleExpand = { args.onToggleExpand(parcel.id) },
-                onPhotoClick = args.onPhotoClick,
-                onCallPhone = args.onCallPhone,
-                onDeliverClick = { args.onDeliverClick(parcel) },
-                modifier = Modifier.animateItem(args.fastEffects, args.spatialSpec, args.fastEffects),
+                expanded = expandedParcelId == parcel.id,
+                onToggleExpand = { onToggleExpand(parcel.id) },
+                onPhotoClick = onPhotoClick,
+                onCallPhone = onCallPhone,
+                onDeliverClick = { onDeliverClick(parcel) },
+                context = context,
+                languageTag = languageTag,
             )
         }
     }

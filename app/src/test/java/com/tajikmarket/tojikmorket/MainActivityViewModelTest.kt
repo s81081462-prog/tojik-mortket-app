@@ -11,7 +11,6 @@ import com.tajikmarket.tojikmorket.core.testing.TestDispatcherRule
 import com.tajikmarket.tojikmorket.core.testing.TestFixtures
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -21,7 +20,7 @@ class MainActivityViewModelTest {
     val dispatcherRule = TestDispatcherRule()
 
     @Test
-    fun emitsUnauthenticatedStateThemeModeDefaultLanguageAndSplash() =
+    fun emitsUnauthenticatedStateThemeModeAndDefaultLanguage() =
         runTest {
             val authRepo = FakeAuthRepository()
             val themeRepo = FakeThemeRepository(ThemeMode.LIGHT)
@@ -35,7 +34,6 @@ class MainActivityViewModelTest {
                 assertEquals(false, state.isAuthenticated)
                 assertEquals(ThemeMode.LIGHT, state.themeMode)
                 assertEquals(AppLanguage.TAJIK, state.appLanguage)
-                assertTrue(state.showSplash)
                 assertEquals(0, authRepo.refreshProfileCallCount)
 
                 themeRepo.setThemeMode(ThemeMode.DARK)
@@ -46,10 +44,6 @@ class MainActivityViewModelTest {
                 val updatedLanguage = awaitItem() as MainActivityUiState.Success
                 assertEquals(AppLanguage.ENGLISH, updatedLanguage.appLanguage)
                 assertEquals(AppLanguage.ENGLISH, languageRepo.currentLanguage)
-
-                viewModel.onSplashFinished()
-                val afterSplash = awaitItem() as MainActivityUiState.Success
-                assertFalse(afterSplash.showSplash)
                 cancelAndIgnoreRemainingEvents()
             }
         }

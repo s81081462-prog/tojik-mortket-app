@@ -23,6 +23,8 @@ class AndroidFeatureConventionPlugin : Plugin<Project> {
                 "implementation"(libs.findLibrary("androidx-lifecycle-runtime-compose").get())
                 "implementation"(libs.findLibrary("androidx-lifecycle-viewmodel-compose").get())
                 "implementation"(libs.findLibrary("androidx-navigation-compose").get())
+                "implementation"(libs.findLibrary("androidx-navigationevent").get())
+                "implementation"(libs.findLibrary("androidx-navigationevent-compose").get())
                 "implementation"(libs.findLibrary("kotlinx-serialization-json").get())
 
                 "testImplementation"(project(":core:testing"))

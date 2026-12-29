@@ -1,10 +1,11 @@
 package com.tajikmarket.tojikmorket
 
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -43,8 +44,6 @@ import com.tajikmarket.tojikmorket.feature.home.HomeRoute
 import com.tajikmarket.tojikmorket.feature.home.HomeViewModel
 import com.tajikmarket.tojikmorket.feature.home.navigation.ADDED_TRACKING_CODE_KEY
 import com.tajikmarket.tojikmorket.feature.home.navigation.HomeNavRoute
-import com.tajikmarket.tojikmorket.splash.DEFAULT_SPLASH_AUTO_ADVANCE_MS
-import com.tajikmarket.tojikmorket.splash.SplashScreen
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -69,21 +68,6 @@ class TojikMorketJourneyTest {
     }
 
     @Test
-    fun splashScreenShowsBrandingWithoutContinueOrLanguageButton() {
-        setJourneyContent(
-            initialAuthenticated = false,
-            startOnSplash = true,
-            splashAutoAdvanceDelayMs = null,
-        )
-
-        composeRule.onNodeWithText("Нигаҳдорӣ ва супоридани молҳо").assertIsDisplayed()
-        assertTrue(composeRule.onAllNodesWithText("Давом додан").fetchSemanticsNodes().isEmpty())
-        assertTrue(
-            composeRule.onAllNodesWithContentDescription("Иваз кардани забон").fetchSemanticsNodes().isEmpty(),
-        )
-    }
-
-    @Test
     fun loginScreenSwitchesLanguageWithTopEndIcon() {
         val languageRepo = FakeLanguageRepository()
         setJourneyContent(
@@ -98,24 +82,6 @@ class TojikMorketJourneyTest {
 
         assertEquals(AppLanguage.ENGLISH, languageRepo.currentLanguage)
         composeRule.onNodeWithText("Sign in").assertIsDisplayed()
-    }
-
-    @Test
-    fun splashScreenAutoAdvancesWhenIdle() {
-        composeRule.mainClock.autoAdvance = false
-        setJourneyContent(
-            initialAuthenticated = false,
-            startOnSplash = true,
-            splashAutoAdvanceDelayMs = DEFAULT_SPLASH_AUTO_ADVANCE_MS,
-        )
-
-        composeRule.mainClock.advanceTimeByFrame()
-        composeRule.mainClock.advanceTimeBy(DEFAULT_SPLASH_AUTO_ADVANCE_MS + 500L)
-        composeRule.mainClock.advanceTimeByFrame()
-        composeRule.mainClock.autoAdvance = true
-        composeRule.waitForIdle()
-
-        composeRule.onNodeWithText("Ворид шудан").assertIsDisplayed()
     }
 
     @Test
@@ -174,6 +140,64 @@ class TojikMorketJourneyTest {
         composeRule.onNodeWithText("Ҳаққи нигаҳдорӣ: 30 TJS").assertIsDisplayed()
         assertTrue(
             composeRule.onAllNodesWithText("3 рӯз × 10 TJS/рӯз = 30 TJS").fetchSemanticsNodes().isEmpty(),
+        )
+        composeRule.onNodeWithText("Супорида шуд").assertIsDisplayed()
+    }
+
+    @Test
+    fun backPressCollapsesExpandedCardWithoutLeavingHome() {
+        var backDispatcher: OnBackPressedDispatcher? = null
+        setJourneyContent(
+            initialAuthenticated = true,
+            onBackDispatcherReady = { backDispatcher = it },
+        )
+
+        composeRule.onNodeWithText("PK-74291038").performClick()
+        composeRule.onNodeWithText("Супорида шуд").assertIsDisplayed()
+
+        composeRule.runOnIdle {
+            checkNotNull(backDispatcher).onBackPressed()
+        }
+        composeRule.waitForIdle()
+
+        assertTrue(composeRule.onAllNodesWithText("Супорида шуд").fetchSemanticsNodes().isEmpty())
+        composeRule.onNodeWithText("Фаъол").assertIsDisplayed()
+        composeRule.onNodeWithText("PK-74291038").assertIsDisplayed()
+    }
+
+    @Test
+    fun expandingLowerCardScrollsItToFirstVisibleItem() {
+        val parcels =
+            (1..10).map { index ->
+                val padded = index.toString().padStart(2, '0')
+                TestFixtures.activeParcel3Days.copy(
+                    id = "p-$index",
+                    trackingCode = "PK-SCROLL-$padded",
+                    imageUrl = "",
+                )
+            }
+        setJourneyContent(
+            initialAuthenticated = true,
+            parcelRepo = FakeParcelRepository(initialParcels = parcels),
+        )
+
+        val topBefore =
+            composeRule
+                .onNodeWithText("PK-SCROLL-05")
+                .fetchSemanticsNode()
+                .boundsInRoot.top
+        composeRule.onNodeWithText("PK-SCROLL-05").performClick()
+        composeRule.mainClock.advanceTimeBy(600L)
+        composeRule.waitForIdle()
+
+        val topAfter =
+            composeRule
+                .onNodeWithText("PK-SCROLL-05")
+                .fetchSemanticsNode()
+                .boundsInRoot.top
+        assertTrue(
+            "Expected PK-SCROLL-05 to scroll upward (before=$topBefore, after=$topAfter)",
+            topAfter < topBefore,
         )
         composeRule.onNodeWithText("Супорида шуд").assertIsDisplayed()
     }
@@ -289,8 +313,7 @@ class TojikMorketJourneyTest {
         themeRepo: FakeThemeRepository = FakeThemeRepository(ThemeMode.LIGHT),
         languageRepo: FakeLanguageRepository = FakeLanguageRepository(),
         networkMonitor: FakeNetworkMonitor = FakeNetworkMonitor(true),
-        startOnSplash: Boolean = false,
-        splashAutoAdvanceDelayMs: Long? = null,
+        onBackDispatcherReady: ((OnBackPressedDispatcher) -> Unit)? = null,
         addItemViewModel: AddItemViewModel =
             AddItemViewModel(
                 parcelRepository = parcelRepo,
@@ -303,26 +326,24 @@ class TojikMorketJourneyTest {
             val language by languageRepo.appLanguageFlow.collectAsStateWithLifecycle(
                 initialValue = languageRepo.currentLanguage,
             )
-            var showSplash by remember { mutableStateOf(startOnSplash) }
+            val owner = LocalOnBackPressedDispatcherOwner.current
+            SideEffect {
+                owner?.onBackPressedDispatcher?.let { dispatcher ->
+                    onBackDispatcherReady?.invoke(dispatcher)
+                }
+            }
 
             ProvideAppLanguage(language = language) {
                 TojikMorketTheme(darkTheme = mode == ThemeMode.DARK) {
-                    if (showSplash) {
-                        SplashScreen(
-                            onFinished = { showSplash = false },
-                            autoAdvanceDelayMs = splashAutoAdvanceDelayMs,
-                        )
-                    } else {
-                        JourneyNavHost(
-                            initialAuthenticated = initialAuthenticated,
-                            authRepo = authRepo,
-                            parcelRepo = parcelRepo,
-                            themeRepo = themeRepo,
-                            languageRepo = languageRepo,
-                            networkMonitor = networkMonitor,
-                            addItemViewModel = addItemViewModel,
-                        )
-                    }
+                    JourneyNavHost(
+                        initialAuthenticated = initialAuthenticated,
+                        authRepo = authRepo,
+                        parcelRepo = parcelRepo,
+                        themeRepo = themeRepo,
+                        languageRepo = languageRepo,
+                        networkMonitor = networkMonitor,
+                        addItemViewModel = addItemViewModel,
+                    )
                 }
             }
         }
